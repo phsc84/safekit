@@ -19,7 +19,7 @@ Not here: code that writes, moves or deletes files of the user. Each program has
 ## Use in a project
 
 ```powershell
-go get -tool github.com/phsc84/safekit/cmd/ci@v0.2.0 github.com/phsc84/safekit/cmd/quality@v0.2.0
+go get -tool github.com/phsc84/safekit/cmd/ci@v0.3.0 github.com/phsc84/safekit/cmd/quality@v0.3.0
 go tool ci fast
 go tool quality guard
 ```

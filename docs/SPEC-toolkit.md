@@ -10,7 +10,7 @@
 | Package | Holds |
 |---|---|
 | `win32` | thin wrappers of the Windows functions, structures and constants that the windows need; no logic |
-| `widget` | the controls and their theme: palette, sizes, fonts and glyphs, scaling, layout |
+| `widget` | the controls and their theme: palette, sizes, fonts and glyphs, scaling, layout; `TextEditor`, an editor for plain text such as YAML with search, undo and the position |
 | `guitest` | help for tests: a thread with common controls 6 and DPI awareness, pictures of a window, the check of TK-4 |
 
 What a page shows, and in which words, stays in the program.
@@ -27,6 +27,7 @@ What a page shows, and in which words, stays in the program.
 | TK-6 | Secrets are read into buffers that can be zeroed (`ReadSecret`), and are never in an error text. |
 | TK-7 | Every control works with the keyboard, has a name for screen readers, and keeps its meaning in high contrast. Text has a contrast of at least 4.5:1. |
 | TK-8 | A function that no program uses goes. Deadcode in this module can't tell, so it is checked in the programs at a refactoring round: `deadcode -filter phsc84/safekit ./cmd/...` in each; what all three report is unused. |
+| TK-9 | `TextEditor` gives a text that was not changed back byte for byte, and else keeps the kind of line ends and the one at the end. It reads and saves nothing; the program does. |
 
 ## 3. Tests
 
