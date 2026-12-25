@@ -1,6 +1,7 @@
 package widget
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf16"
@@ -66,39 +67,43 @@ func lineColumn(text string, pos int) (line, col int) {
 	return line, col
 }
 
-// findText returns the next place of what behind from (or before it), without regard to case; it goes on at
-// the other end. -1: nowhere.
-func findText(text, what string, from int, back bool) (at, size int) {
-	fold := func(s string) []uint16 {
-		r := []rune(s)
-		for i := range r {
-			if l := unicode.ToLower(r[i]); utf16.RuneLen(l) == utf16.RuneLen(r[i]) {
-				r[i] = l
-			}
+// place is a part of a text.
+type place struct{ from, to int }
+
+// findAll returns the places of what in a text, without regard to case. They do not overlap.
+func findAll(text, what string) []place {
+	t, w := foldCase(text), foldCase(what)
+	var all []place
+	for i := 0; len(w) > 0 && i+len(w) <= len(t); {
+		if slices.Equal(t[i:i+len(w)], w) {
+			all = append(all, place{i, i + len(w)})
+			i += len(w)
+		} else {
+			i++
 		}
-		return utf16.Encode(r)
 	}
-	t, w := fold(text), fold(what)
-	n := len(t) - len(w) + 1
-	if len(w) == 0 || n <= 0 {
-		return -1, 0
-	}
-	step := 1
-	if back {
-		step = n - 1
-	}
-	i := min(max(from, 0), n)
-	if back {
-		i += n - 1
-	}
-	for range n {
-		i %= n
-		if string(utf16.Decode(t[i:i+len(w)])) == string(utf16.Decode(w)) {
-			return i, len(w)
+	return all
+}
+
+func foldCase(s string) []uint16 {
+	r := []rune(s)
+	for i := range r {
+		if l := unicode.ToLower(r[i]); utf16.RuneLen(l) == utf16.RuneLen(r[i]) {
+			r[i] = l
 		}
-		i += step
 	}
-	return -1, 0
+	return utf16.Encode(r)
+}
+
+// nextPlace returns the index of the first of the places behind the selection sel, or (back) of the last one
+// before it; it goes on at the other end. There is at least one place.
+func nextPlace(all []place, sel place, back bool) int {
+	if back {
+		n, _ := slices.BinarySearchFunc(all, sel.from, func(p place, at int) int { return p.from - at })
+		return (n - 1 + len(all)) % len(all)
+	}
+	n, _ := slices.BinarySearchFunc(all, sel.to, func(p place, at int) int { return p.from - at })
+	return n % len(all)
 }
 
 // indentLines puts two spaces in front of every line that has something; the text is the selection.

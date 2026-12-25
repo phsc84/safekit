@@ -12,7 +12,7 @@ import (
 // can't look into this module, so the toolkit promises it here (docs/SPEC-toolkit.md, TK-1, TK-2).
 func TestToolkitImports(t *testing.T) {
 	const win32 = "github.com/phsc84/safekit/win32"
-	allowed := []string{"encoding/binary", "errors", "fmt", "image", "image/draw", "maps", "math", "path/filepath", "runtime", "slices", "strings", "sync", "syscall", "time",
+	allowed := []string{"encoding/binary", "errors", "fmt", "image", "image/draw", "maps", "math", "path/filepath", "regexp", "runtime", "slices", "strings", "sync", "syscall", "time",
 		"unicode", "unicode/utf16", "unicode/utf8", "unsafe", "golang.org/x/sys/windows"}
 	for dir, list := range map[string][]string{"win32": allowed, "widget": append([]string{win32}, allowed...)} {
 		files, err := sources(token.NewFileSet(), filepath.Join("..", dir))

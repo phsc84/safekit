@@ -21,6 +21,7 @@ const (
 	emSetTargetDev  = 0x0448
 	emSetEditStyle  = 0x04CC
 	enmSelChange    = 0x00080000
+	enmChange       = 0x00000001
 	cfmColor        = 0x40000000
 	scfAll          = 4
 	sesNoXLTSym     = 0x1000 // SES_NOXLTSYMBOLRANGE
@@ -47,7 +48,7 @@ func InitTextEdit(hwnd HWND, limit int) {
 	SendMessage(hwnd, EM_EXLIMITTEXT, 0, uintptr(limit))
 	SendMessage(hwnd, emSetTargetDev, 0, 1) // no wrap
 	SendMessage(hwnd, emSetEditStyle, sesNoXLTSym, sesNoXLTSym)
-	SendMessage(hwnd, emSetEventMask, 0, enmSelChange)
+	SendMessage(hwnd, emSetEventMask, 0, enmSelChange|enmChange)
 }
 
 // SetTextEditColors sets the colors of all its text and of its background.

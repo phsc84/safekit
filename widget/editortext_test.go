@@ -40,16 +40,6 @@ func TestEditorPositions(t *testing.T) {
 			t.Errorf("position %d: line %d, column %d, want %v", pos, l, c, want)
 		}
 	}
-	for _, c := range []struct {
-		what string
-		from int
-		back bool
-		want int
-	}{{"C", 0, false, 5}, {"last", 9, false, 8}, {"ÄB", 5, false, 0}, {"a", 0, true, 9}, {"c", 5, true, 5}, {"x", 0, false, -1}, {"", 0, false, -1}, {"a longer text than the whole", 0, false, -1}} {
-		if at, _ := findText(text, c.what, c.from, c.back); at != c.want {
-			t.Errorf("find %q from %d (back %v): %d, want %d", c.what, c.from, c.back, at, c.want)
-		}
-	}
 	if got := indentLines("a\r\n\r\n  b"); got != "  a\n\n    b" {
 		t.Errorf("indent: %q", got)
 	}
