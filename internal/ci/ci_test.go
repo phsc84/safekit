@@ -34,7 +34,24 @@ func project(t *testing.T, files map[string]string) string {
 		}
 	}
 	t.Chdir(root)
+	quiet(t)
 	return root
+}
+
+// quiet hides what the runner prints. go test would take the coverage of the
+// small module for that of this package.
+func quiet(t *testing.T) {
+	t.Helper()
+	null, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	os.Stdout = null
+	t.Cleanup(func() {
+		os.Stdout = stdout
+		null.Close()
+	})
 }
 
 func TestConfigRefusesWhatItCannotUse(t *testing.T) {

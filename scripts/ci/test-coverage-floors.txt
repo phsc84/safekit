@@ -1,4 +1,4 @@
 # Coverage floors per package, in % of statements.
 internal/check     90
 internal/measure   90
-internal/ci        60
+internal/ci        70
