@@ -45,7 +45,7 @@ type comObject uintptr
 func (o comObject) call(index int, args ...uintptr) uintptr {
 	// The object's first word points to its vtable.
 	obj := *(*unsafe.Pointer)(unsafe.Pointer(&o))
-	vtbl := *(**[32]uintptr)(obj)
+	vtbl := *(**[64]uintptr)(obj)
 	r, _, _ := syscall.SyscallN(vtbl[index], append([]uintptr{uintptr(o)}, args...)...)
 	return r
 }

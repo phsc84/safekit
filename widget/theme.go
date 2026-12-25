@@ -26,6 +26,8 @@ type Palette struct {
 	BarBackups, BarOther  Color // segments of a Bar; the free part uses SurfaceAlt
 	SelectionBar, Control Color // sidebar selection bar; control backgrounds
 	OnAccent              Color // text on Accent (the primary button)
+	Key, String           Color // parts of a text in a TextEditor
+	Literal, Comment      Color
 }
 
 // Light is the light palette.
@@ -57,6 +59,10 @@ var Light = Palette{
 	SelectionBar:  RGB(0x0F, 0x6C, 0xBD),
 	Control:       RGB(0xE2, 0xE6, 0xEA),
 	OnAccent:      RGB(0xFF, 0xFF, 0xFF),
+	Key:           RGB(0x0B, 0x5C, 0xAD),
+	String:        RGB(0x9A, 0x3B, 0x12),
+	Literal:       RGB(0x5B, 0x3F, 0xA6),
+	Comment:       RGB(0x17, 0x7A, 0x3C),
 }
 
 // Sizes in DIPs.

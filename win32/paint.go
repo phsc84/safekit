@@ -195,6 +195,7 @@ func TextFace(hdc uintptr) string {
 // Window messages and styles for custom controls.
 const (
 	WM_NCDESTROY   = 0x0082
+	SS_RIGHT       = 0x0002
 	SS_ENDELLIPSIS = 0x4000
 	SS_NOTIFY      = 0x0100
 )

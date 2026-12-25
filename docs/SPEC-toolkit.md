@@ -10,7 +10,7 @@
 | Package | Holds |
 |---|---|
 | `win32` | thin wrappers of the Windows functions, structures and constants that the windows need; no logic |
-| `widget` | the controls and their theme: palette, sizes, fonts and glyphs, scaling, layout; `TextEditor`, an editor for plain text such as YAML with search, undo and the position |
+| `widget` | the controls and their theme: palette, sizes, fonts and glyphs, scaling, layout; `TextEditor`, an editor for plain text such as YAML with line numbers, colors for YAML and JSON, search, undo and the position |
 | `guitest` | help for tests: a thread with common controls 6 and DPI awareness, pictures of a window, the check of TK-4 |
 
 What a page shows, and in which words, stays in the program.
@@ -28,6 +28,9 @@ What a page shows, and in which words, stays in the program.
 | TK-7 | Every control works with the keyboard, has a name for screen readers, and keeps its meaning in high contrast. Text has a contrast of at least 4.5:1. |
 | TK-8 | A function that no program uses goes. Deadcode in this module can't tell, so it is checked in the programs at a refactoring round: `deadcode -filter phsc84/safekit ./cmd/...` in each; what all three report is unused. |
 | TK-9 | `TextEditor` gives a text that was not changed back byte for byte, and else keeps the kind of line ends and the one at the end. It reads and saves nothing; the program does. |
+| TK-10 | The colors of `TextEditor` (`EditorOptions.Syntax`: YAML, JSON or none) are no part of the text and no step of undo. Keys, texts in quotes, numbers and constants, and comments have one; what the scanner does not understand has none, and it never reports a mistake. In high contrast all text has the color of Windows. |
+| TK-11 | **Find** shows which place of how many it has selected ("2 of 5"), until the selection, the text or what to find changes. Places do not overlap; behind the last one it goes on with the first. The position under the text is that of the caret. |
+| TK-12 | The mouse wheel moves the text of `TextEditor` at once, by the number of lines set in Windows. The animation of the rich edit is not used: it runs for every notch, one after the other, and so goes on after the wheel has stopped. Turns that wait in the queue become one movement. |
 
 ## 3. Tests
 

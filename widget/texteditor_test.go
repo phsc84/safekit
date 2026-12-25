@@ -15,7 +15,7 @@ func testEditor(t *testing.T) *TextEditor {
 		t.Fatal(err)
 	}
 	th, host := testTheme(t)
-	e, err := NewTextEditor(th, host, EditorOptions{Name: "Settings", Above: "Lines that begin with # are comments.", Limit: 512 << 10, Back: Light.Surface})
+	e, err := NewTextEditor(th, host, EditorOptions{Name: "Settings", Above: "Lines that begin with # are comments.", Limit: 512 << 10, Back: Light.Surface, Syntax: SyntaxYAML})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,18 +77,30 @@ func TestTextEditorFinds(t *testing.T) {
 	e.OnNotFound = func(what string) { missing = what }
 	win32.SetText(e.Find(), "TWO")
 	for i, c := range []struct {
-		back bool
-		want int
-	}{{false, 4}, {false, 14}, {false, 4}, {true, 14}} { // at the end it goes on from the start
+		back  bool
+		want  int
+		count string
+	}{{false, 4, "1 of 2"}, {false, 14, "2 of 2"}, {false, 4, "1 of 2"}, {true, 14, "2 of 2"}} { // at the end it goes on from the start
 		e.Search(c.back)
 		if from, to := win32.TextRange(e.Field()); from != c.want || to != c.want+3 {
 			t.Errorf("search %d: found %d–%d, want %d", i, from, to, c.want)
+		}
+		if got := win32.Text(e.count); got != c.count {
+			t.Errorf("search %d: count %q, want %q", i, got, c.count)
 		}
 	}
 	if got := win32.Text(e.pos); got != "Line 4, column 4" {
 		t.Errorf("position %q", got)
 	}
+	win32.SelectRange(e.Field(), 0, 0) // the count is only about what was found
+	if got := win32.Text(e.count); got != "" {
+		t.Errorf("count at another place: %q", got)
+	}
+	e.Search(false)
 	win32.SetText(e.Find(), "")
+	if got := win32.Text(e.count); got != "" {
+		t.Errorf("count of another text: %q", got)
+	}
 	if e.Search(false); missing != "" {
 		t.Errorf("nothing to find: told %q", missing)
 	}
@@ -135,12 +147,18 @@ func TestTextEditorPlaces(t *testing.T) {
 		e.Place(win32.Rect{Right: width, Bottom: 400}, 20)
 		area := win32.WindowRect(e.HWND())
 		last := area.Top
-		for _, h := range []win32.HWND{e.above, e.field, e.pos} {
+		for _, h := range []win32.HWND{e.above, e.view.hwnd, e.pos} {
 			r := win32.WindowRect(h)
 			if r.Top < last || r.Bottom > area.Bottom || r.Left != area.Left+20 || r.Right > area.Right-20 {
 				t.Errorf("width %d: %s at %v in %v", width, win32.Class(h), r, area)
 			}
 			last = r.Bottom
+		}
+		if n, f := win32.WindowRect(e.view.hwnd), win32.WindowRect(e.field); f.Left != n.Right || f.Top != n.Top || f.Bottom != n.Bottom || f.Right != area.Right-20 {
+			t.Errorf("width %d: the text at %v beside its numbers at %v", width, f, n)
+		}
+		if a, c, f := win32.WindowRect(e.above), win32.WindowRect(e.count), win32.WindowRect(e.find); a.Right > c.Left || c.Right > f.Left {
+			t.Errorf("width %d: %v, %v, %v lie over each other", width, a, c, f)
 		}
 		if need := e.t.Fonts.MeasureWrapped(win32.Text(e.above), TextBody, win32.ClientRect(e.above).Width()); need > win32.ClientRect(e.above).Height() {
 			t.Errorf("width %d: the explanation is cut off", width)
