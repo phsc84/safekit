@@ -2,3 +2,4 @@
 internal/check     90
 internal/measure   90
 internal/ci        70
+widget             85
