@@ -6,8 +6,13 @@
     "govulncheck": "golang.org/x/vuln/cmd/govulncheck@v1.11.0",
     "deadcode": "golang.org/x/tools/cmd/deadcode@v0.54.0"
   },
+  "deadcodeAllowed": "^(win32|widget|guitest)/",
   "skip": [],
-  "support": ["cmd"],
+  "support": ["cmd", "guitest"],
   "critical": ["internal/check", "internal/measure"],
-  "exceptions": []
+  "exceptions": [
+    {"name": "widget/tiles.go TileView.message", "measure": "complexity", "value": 61, "reason": "One list: a case per message of Windows; taken over from DeskSafe"},
+    {"name": "widget/tiles.go TileView.message", "measure": "lines", "value": 141, "reason": "One list: a case per message of Windows; taken over from DeskSafe"},
+    {"name": "widget/tiles_paint.go TileView.paintTile", "measure": "complexity", "value": 27, "reason": "One sequence; taken over from DeskSafe"}
+  ]
 }
