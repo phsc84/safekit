@@ -1,0 +1,4 @@
+/sandbox/
+*.exe
+*.test
+cover.out

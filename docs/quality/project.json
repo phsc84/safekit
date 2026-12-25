@@ -1,0 +1,13 @@
+{
+  "gate": "CI on every push",
+  "targets": ["windows/amd64", "darwin/arm64"],
+  "tools": {
+    "staticcheck": "honnef.co/go/tools/cmd/staticcheck@v0.8.2",
+    "govulncheck": "golang.org/x/vuln/cmd/govulncheck@v1.11.0",
+    "deadcode": "golang.org/x/tools/cmd/deadcode@v0.54.0"
+  },
+  "skip": [],
+  "support": ["cmd"],
+  "critical": ["internal/check", "internal/measure"],
+  "exceptions": []
+}

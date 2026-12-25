@@ -1,0 +1,182 @@
+package ci
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/phsc84/safekit/internal/check"
+	"github.com/phsc84/safekit/internal/measure"
+)
+
+// project writes a module with these files and makes it the current folder.
+func project(t *testing.T, files map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	all := map[string]string{
+		"go.mod":                    "module ex.org/m\n\ngo 1.27\n",
+		"docs/quality/project.json": `{"targets": ["windows/amd64"], "support": ["internal/testutil"], "critical": ["a"]}`,
+		"scripts/ci/ci.json":        `{"out": "sandbox/ci", "fuzztime": "30s"}`,
+	}
+	for name, text := range files {
+		all[name] = text
+	}
+	for name, text := range all {
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(root)
+	return root
+}
+
+func TestConfigRefusesWhatItCannotUse(t *testing.T) {
+	for name, text := range map[string]string{
+		"unknown field":   `{"out": "o", "fuzztime": "30s", "fuzz": true}`,
+		"no out":          `{"fuzztime": "30s"}`,
+		"no fuzztime":     `{"out": "o"}`,
+		"fuzztime":        `{"out": "o", "fuzztime": "long"}`,
+		"step of no job":  `{"out": "o", "fuzztime": "30s", "steps": [{"job": "lint", "name": "n", "run": ["go"]}]}`,
+		"step, no name":   `{"out": "o", "fuzztime": "30s", "steps": [{"job": "gui", "run": ["go"]}]}`,
+		"step, no action": `{"out": "o", "fuzztime": "30s", "steps": [{"job": "gui", "name": "n"}]}`,
+	} {
+		root := project(t, map[string]string{"scripts/ci/ci.json": text})
+		if _, err := readConfig(root); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+		if code := Main([]string{"gui"}); code != 2 {
+			t.Errorf("%s: exit code %d, want 2", name, code)
+		}
+	}
+}
+
+func TestOwnSteps(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	root := project(t, map[string]string{
+		"say/main.go": "package main\n\nimport \"os\"\n\nfunc main() {\n\tif len(os.Args) < 2 || os.WriteFile(os.Args[1], nil, 0o600) != nil {\n\t\tos.Exit(3)\n\t}\n}\n",
+		"scripts/ci/ci.json": `{"out": "sandbox/ci", "fuzztime": "30s", "steps": [
+			{"job": "gui", "name": "good", "run": ["go", "run", "./say", "{out}/made"]},
+			{"job": "race", "name": "other job", "run": ["go", "run", "./say"]}]}`,
+	})
+	if code := Main([]string{"gui"}); code != 0 {
+		t.Errorf("exit code %d, want 0", code)
+	}
+	if _, err := os.Stat(filepath.Join(root, "sandbox", "ci", "gui", "made")); err != nil {
+		t.Errorf("{out} is not the folder of the job: %v", err)
+	}
+
+	r, err := newRunner("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.config.Steps = append(r.config.Steps, ownStep{Job: "gui", Name: "bad", Run: []string{"go", "run", "./say"}})
+	if res := r.job("gui"); res.Status != check.Fail || !slices.Equal(res.Failed, []string{"bad"}) {
+		t.Errorf("a step that fails: %+v", res)
+	}
+	r.config.Steps = nil
+	if res := r.job("gui"); res.Status != check.Skip || res.Reason == "" {
+		t.Errorf("no step for the window: %+v", res)
+	}
+}
+
+// The test job: go test, the floors and the benchmarks, each as ci.json says.
+func TestTheTestJob(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	project(t, map[string]string{
+		"a/a.go":             "package a\n\nfunc A() int { return 1 }\n\nfunc B() int { return 2 }\n",
+		"a/a_test.go":        "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { A() }\n\nfunc BenchmarkA(b *testing.B) { b.Fatal(\"it ran\") }\n",
+		"floors.txt":         "a 60\n",
+		"scripts/ci/ci.json": `{"out": "sandbox/ci", "fuzztime": "30s"}`,
+	})
+	r, err := newRunner("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := r.job("test"); res.Status != check.Pass {
+		t.Errorf("without floors and benchmarks: %+v", res)
+	}
+	r.config.Floors, r.config.Benchmarks = "floors.txt", true
+	if res := r.job("test"); !slices.Equal(res.Failed, []string{"floors", "benchmarks"}) {
+		t.Errorf("with a floor above the coverage and a benchmark that fails: %+v", res)
+	}
+}
+
+func TestDeadcode(t *testing.T) {
+	r := &runner{project: measure.Project{Support: []string{"internal/testutil"}}}
+	line := func(file, name string) string { return file + ":1:2: unreachable func: " + name + "\r\n" }
+	windows := &task{out: line(`a\a.go`, "Nobody") + line(`a\w_windows.go`, "OnlyWindows")}
+	darwin := &task{out: line("a/a.go", "Nobody")}
+	if r.deadcode([]*task{windows, darwin}, nil) || !strings.Contains(r.failures[0].Message, "a/a.go Nobody") ||
+		strings.Contains(r.failures[0].Message, "OnlyWindows") {
+		t.Errorf("unreachable on every system only: %+v", r.failures)
+	}
+	r.failures = nil
+	without := &task{out: line(`a\a.go`, "ForTests") + line(`internal\testutil\x.go`, "Fixture")}
+	if r.deadcode([]*task{{}}, []*task{without}) || len(r.failures) != 1 || r.failures[0].Message != "a/a.go ForTests" {
+		t.Errorf("only tests call it: %+v", r.failures)
+	}
+	if !r.deadcode([]*task{{}}, nil) {
+		t.Error("nothing found")
+	}
+	if r.deadcode([]*task{{err: os.ErrPermission}}, nil) {
+		t.Error("a run that failed counts as good")
+	}
+}
+
+// Every static check that fails is named, and the others still run.
+func TestTogether(t *testing.T) {
+	project(t, nil)
+	r, err := newRunner("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.hosted = false
+	r.together([]*task{
+		{name: "good", command: []string{"go", "version"}},
+		{name: "silent", command: []string{"go", "version"}, silent: true},
+		{name: "bad", target: "darwin/arm64", command: []string{"go", "build", "./missing"}},
+		{name: "target", target: "darwin/arm64", command: []string{"go", "env", "GOOS"}, silent: true},
+	})
+	slices.Sort(r.failed)
+	if len(r.failed) != 3 || !strings.HasPrefix(r.failed[0], "bad darwin/arm64") || !strings.HasPrefix(r.failed[1], "silent") {
+		t.Errorf("failed %q", r.failed)
+	}
+	if !slices.ContainsFunc(r.failures, func(a check.Annotation) bool { return strings.TrimSpace(a.Message) == "darwin" }) {
+		t.Errorf("GOOS was not set: %+v", r.failures)
+	}
+}
+
+// The fuzz job finds the targets itself, tries all of them, and names the
+// input that failed.
+func TestTheFuzzJob(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "true")
+	root := project(t, map[string]string{
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc FuzzBad(f *testing.F) {\n\tf.Fuzz(func(t *testing.T, n int) {\n\t\tif n != 0 {\n\t\t\tt.Error(\"not zero\")\n\t\t}\n\t})\n}\n\nfunc FuzzGood(f *testing.F) { f.Fuzz(func(*testing.T, int) {}) }\n",
+	})
+	r, err := newRunner("", time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := r.job("fuzz"); !slices.Equal(res.Failed, []string{"fuzz"}) || len(res.Notes) != 1 || !strings.Contains(res.Notes[0], "FuzzBad") {
+		t.Errorf("%+v", res)
+	}
+	if log, err := os.ReadFile(filepath.Join(root, "sandbox", "ci", "fuzz", "fuzz.log")); err != nil || !strings.Contains(string(log), "== FuzzGood") {
+		t.Errorf("the target after the one that failed did not run: %v", err)
+	}
+	if err := os.Remove("a/a_test.go"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("a/a.go", []byte("package a\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if res := r.job("fuzz"); !slices.Equal(res.Failed, []string{"list"}) {
+		t.Errorf("no target at all means that the listing broke: %+v", res)
+	}
+}

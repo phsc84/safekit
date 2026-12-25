@@ -1,0 +1,6 @@
+{
+  "out": "sandbox/ci",
+  "fuzztime": "30s",
+  "floors": "scripts/ci/test-coverage-floors.txt",
+  "testOnly": true
+}
