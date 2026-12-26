@@ -38,6 +38,7 @@ const (
 	LVM_INSERTCOLUMNW    = lvmFirst + 97
 	LVM_SETITEMTEXTW     = lvmFirst + 116
 	LVM_INSERTGROUP      = lvmFirst + 145
+	LVM_SETGROUPINFO     = lvmFirst + 147
 	LVM_GETGROUPINFO     = lvmFirst + 149
 	LVM_REMOVEALLGROUPS  = lvmFirst + 160
 	LVM_ENABLEGROUPVIEW  = lvmFirst + 157
@@ -319,6 +320,13 @@ func ListHitItem(lv HWND, pt Point) int {
 // or -1.
 func ListFocusedGroup(lv HWND) int32 {
 	return int32(SendMessage(lv, LVM_GETFOCUSEDGROUP, 0, 0))
+}
+
+// ListFocusGroup gives the header of group id the keyboard focus within the list, so the arrow keys go on from it.
+func ListFocusGroup(lv HWND, id int32) {
+	g := lvGroup{Mask: LVGF_STATE, StateMask: LVGS_FOCUSED, State: LVGS_FOCUSED}
+	g.Size = uint32(unsafe.Sizeof(g))
+	SendMessage(lv, LVM_SETGROUPINFO, uintptr(id), uintptr(unsafe.Pointer(&g)))
 }
 
 // LVGGR_HEADER asks LVM_GETGROUPRECT for the header only.
