@@ -31,8 +31,10 @@ func TestBarShowsItsSegments(t *testing.T) {
 	bar.Set([]Segment{{0.25, Light.BarBackups}, {0.0001, Light.Error}, {0.25, Light.BarOther}}, "530 of 900 GB used")
 	px := render(t, bar.HWND(), 400, 8)
 	expect(t, "first segment", px(50, 4), Light.BarBackups)
-	expect(t, "second segment", px(150, 4), Light.BarOther)
-	expect(t, "the rest", px(300, 4), Light.SurfaceAlt)
+	expect(t, "end of the first segment", px(99, 4), Light.BarBackups)
+	expect(t, "second segment, without a gap", px(100, 4), Light.BarOther)
+	expect(t, "end of the second segment", px(199, 4), Light.BarOther)
+	expect(t, "the rest", px(200, 4), Light.SurfaceAlt)
 	expect(t, "corner", px(0, 0), Light.Surface)
 }
 
