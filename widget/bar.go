@@ -14,7 +14,6 @@ type Segment struct {
 // data, free).
 type Bar struct {
 	hwnd     win32.HWND
-	theme    *Theme
 	back     Color
 	track    Color
 	segments []Segment
@@ -22,8 +21,8 @@ type Bar struct {
 
 // NewBar creates a bar on parent, whose background is back; the part of the
 // bar no segment covers is drawn in track.
-func NewBar(t *Theme, parent win32.HWND, back, track Color) (*Bar, error) {
-	b := &Bar{theme: t, back: back, track: track}
+func NewBar(_ *Theme, parent win32.HWND, back, track Color) (*Bar, error) {
+	b := &Bar{back: back, track: track}
 	hwnd, err := create(b, classBar, parent, 0, 0, 0)
 	if err != nil {
 		return nil, err
@@ -53,7 +52,6 @@ func (b *Bar) paint(hdc uintptr, r win32.Rect) {
 	win32.ClipRoundRect(hdc, inner, diameter)
 	defer win32.ClipNone(hdc)
 	x := float64(r.Left)
-	gap := float64(b.theme.Scale.Px(2))
 	for _, s := range b.segments {
 		w := s.Fraction * float64(r.Width())
 		if w < 1 {
@@ -61,7 +59,7 @@ func (b *Bar) paint(hdc uintptr, r win32.Rect) {
 		}
 		seg := win32.Rect{Left: int32(x), Top: r.Top, Right: int32(x + w), Bottom: r.Bottom}
 		fill(hdc, seg, s.Color)
-		x += w + gap
+		x += w
 	}
 }
 
