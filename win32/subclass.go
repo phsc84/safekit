@@ -39,10 +39,17 @@ var (
 	subclasses   = map[HWND]SubclassFunc{}
 )
 
-// Subclass routes the messages of hwnd through f, until it is destroyed.
+// Subclass routes the messages of hwnd through f, until it is destroyed. When it is subclassed already, f comes
+// first and its def runs the function before it.
 func Subclass(hwnd HWND, f SubclassFunc) {
 	if subclassProc == 0 {
 		subclassProc = windows.NewCallback(subclassCallback)
+	}
+	if before := subclasses[hwnd]; before != nil {
+		subclasses[hwnd] = func(h HWND, msg uint32, wparam, lparam uintptr, def func() uintptr) uintptr {
+			return f(h, msg, wparam, lparam, func() uintptr { return before(h, msg, wparam, lparam, def) })
+		}
+		return
 	}
 	subclasses[hwnd] = f
 	procSetWindowSubclass.Call(uintptr(hwnd), subclassProc, 2, 0)

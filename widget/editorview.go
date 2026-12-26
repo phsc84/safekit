@@ -74,40 +74,13 @@ func (v *editorView) fieldMessage(_ win32.HWND, msg uint32, wparam, _ uintptr, d
 		v.follow()
 		return r
 	case win32.WM_MOUSEWHEEL:
-		if !win32.KeyDown(win32.VK_CONTROL) { // Ctrl zooms
-			v.scroll(wparam)
+		if v.wheel.turn(v.field, wparam) {
 			return 0
 		}
 	case win32.WM_DESTROY:
 		v.doc.Release()
 	}
 	return def()
-}
-
-// scroll scrolls at once. The field itself would show an animation for every notch, one after the other, and go
-// on after the wheel has stopped. As it paints with every movement, the turns that are waiting become one.
-func (v *editorView) scroll(wparam uintptr) {
-	delta := int(int16(win32.HiWord(wparam))) + win32.WaitingWheel(v.field)
-	per := win32.WheelLines()
-	if per < 0 {
-		lines, _ := win32.VisibleLines(v.field)
-		per = max(len(lines)-1, 1)
-	}
-	win32.ScrollLines(v.field, -v.wheel.lines(delta, per))
-}
-
-// wheel adds up the parts of a notch that touchpads and fine wheels send.
-type wheel struct{ rest int }
-
-// lines returns how many lines to scroll (positive: up) for a turn by delta, when a notch is per lines.
-func (w *wheel) lines(delta, per int) int {
-	if delta > 0 != (w.rest > 0) { // the other direction counts at once
-		w.rest = 0
-	}
-	w.rest += delta * per
-	n := w.rest / win32.WHEEL_DELTA
-	w.rest -= n * win32.WHEEL_DELTA
-	return n
 }
 
 // changed says that the text or its look has changed.
