@@ -72,9 +72,12 @@ type place struct{ from, to int }
 
 // findAll returns the places of what in a text, without regard to case. They do not overlap.
 func findAll(text, what string) []place {
+	if what == "" { // it is asked for with every key
+		return nil
+	}
 	t, w := foldCase(text), foldCase(what)
 	var all []place
-	for i := 0; len(w) > 0 && i+len(w) <= len(t); {
+	for i := 0; i+len(w) <= len(t); {
 		if slices.Equal(t[i:i+len(w)], w) {
 			all = append(all, place{i, i + len(w)})
 			i += len(w)
