@@ -10,7 +10,7 @@
 | Package | Holds |
 |---|---|
 | `win32` | thin wrappers of the Windows functions, structures and constants that the windows need; no logic |
-| `widget` | the controls and their theme: palette, sizes, fonts and glyphs, scaling, layout; `TextEditor`, an editor for plain text such as YAML with line numbers, colors for YAML and JSON, search, undo and the position |
+| `widget` | the controls and their theme: palette, sizes, fonts and glyphs, scaling, layout; `TextEditor`, an editor for plain text such as YAML with line numbers, colors for YAML and JSON, marks beside changed lines, search, undo and the position |
 | `guitest` | help for tests: a thread with common controls 6 and DPI awareness, pictures of a window, the check of TK-4 |
 
 What a page shows, and in which words, stays in the program.
@@ -31,6 +31,7 @@ What a page shows, and in which words, stays in the program.
 | TK-10 | The colors of `TextEditor` (`EditorOptions.Syntax`: YAML, JSON or none) are no part of the text and no step of undo. Keys, texts in quotes, numbers and constants, and comments have one; what the scanner does not understand has none, and it never reports a mistake. In high contrast all text has the color of Windows. |
 | TK-11 | **Find** shows which place of how many it has selected ("2 of 5"), until the selection, the text or what to find changes. Places do not overlap; behind the last one it goes on with the first. The position under the text is that of the caret. |
 | TK-12 | The mouse wheel moves the text of `TextEditor` at once, by the number of lines set in Windows. The animation of the rich edit is not used: it runs for every notch, one after the other, and so goes on after the wheel has stopped. Turns that wait in the queue become one movement. |
+| TK-13 | `TextEditor` shows what has changed: "Unsaved changes" under the text, and a mark beside each changed line, wide and amber until the program calls `Saved`, then narrow and green; where lines were deleted, a mark between the lines. The marks compare the text with the one that was opened and the one that was saved last, so a line that is again as it was has none. They differ in width, not only in color, and a tip explains them. After more than 1,000 changed lines, the whole changed part is marked. |
 
 ## 3. Tests
 

@@ -64,6 +64,16 @@ func TestPaletteTextContrast(t *testing.T) {
 	}
 }
 
+// Marks are no text: 3:1 is enough (WCAG 1.4.11).
+func TestMarksContrast(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]Color{"unsaved": Light.Unsaved, "saved": Light.Saved} {
+		if got := contrast(c, Light.SurfaceAlt); got < 3 {
+			t.Errorf("mark %s: contrast %.2f, want at least 3", name, got)
+		}
+	}
+}
+
 func TestHighContrastUsesTheSystemColors(t *testing.T) {
 	p := HighContrast()
 	if p.Text != Color(win32.SysColor(win32.COLOR_WINDOWTEXT)) || p.Surface != Color(win32.SysColor(win32.COLOR_WINDOW)) || p.OnAccent != Color(win32.SysColor(win32.COLOR_HIGHLIGHTTEXT)) {

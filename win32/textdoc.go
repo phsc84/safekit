@@ -29,6 +29,7 @@ const (
 	vtDocUndo      = 22
 	vtDocRange     = 24
 	vtRangeFont    = 18
+	vtRangePoint   = 54
 	vtSelFlags     = 58
 	vtFontColor    = 24
 	vtFontSetColor = 25
@@ -191,9 +192,35 @@ func ScrollLines(hwnd HWND, n int) {
 
 // lineTop returns the top of a line (from 0) of a rich edit in client coordinates.
 func lineTop(hwnd HWND, line uintptr) int32 {
+	start := SendMessage(hwnd, emLineIndex, line, 0)
+	if line > 0 && line == SendMessage(hwnd, emGetLineCount, 0, 0)-1 && int(start) == TextLength(hwnd) {
+		// For the empty line behind the last line end, the rich edit gives the place of that line end.
+		d := NewTextDoc(hwnd)
+		defer d.Release()
+		if y, ok := d.bottom(int(start) - 1); ok {
+			return y
+		}
+	}
 	var pt Point
-	SendMessage(hwnd, emPosFromChar, uintptr(unsafe.Pointer(&pt)), SendMessage(hwnd, emLineIndex, line, 0))
+	SendMessage(hwnd, emPosFromChar, uintptr(unsafe.Pointer(&pt)), start)
 	return pt.Y
+}
+
+// bottom returns the bottom of the line with the character at a position, in client coordinates.
+func (d *TextDoc) bottom(at int) (y int32, ok bool) {
+	const start, bottom, client, alsoHidden = 32, 8, 256, 512
+	if d == nil {
+		return 0, false
+	}
+	var part comObject
+	d.doc.call(vtDocRange, uintptr(at), uintptr(at), uintptr(unsafe.Pointer(&part)))
+	if part == 0 {
+		return 0, false
+	}
+	defer part.release()
+	var x int32
+	r := part.call(vtRangePoint, start|bottom|client|alsoHidden, uintptr(unsafe.Pointer(&x)), uintptr(unsafe.Pointer(&y)))
+	return y, r == 0
 }
 
 // WheelLines returns how many lines a notch of the mouse wheel scrolls, as set in Windows; -1 is a page.

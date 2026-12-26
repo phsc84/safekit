@@ -28,6 +28,7 @@ type Palette struct {
 	OnAccent              Color // text on Accent (the primary button)
 	Key, String           Color // parts of a text in a TextEditor
 	Literal, Comment      Color
+	Unsaved, Saved        Color // marks beside changed lines of a TextEditor
 }
 
 // Light is the light palette.
@@ -63,6 +64,8 @@ var Light = Palette{
 	String:        RGB(0x9A, 0x3B, 0x12),
 	Literal:       RGB(0x5B, 0x3F, 0xA6),
 	Comment:       RGB(0x17, 0x7A, 0x3C),
+	Unsaved:       RGB(0xC9, 0x6A, 0x00),
+	Saved:         RGB(0x2B, 0x8A, 0x3E),
 }
 
 // Sizes in DIPs.

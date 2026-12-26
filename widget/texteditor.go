@@ -4,6 +4,7 @@ package widget
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/phsc84/safekit/win32"
 )
@@ -45,6 +46,7 @@ type TextEditor struct {
 	field win32.HWND
 	count win32.HWND // which of the places Find has found
 	pos   win32.HWND
+	state win32.HWND // says that there are changes that are not saved
 	view  *editorView
 	busy  bool
 	found place      // the selection that count is about
@@ -52,7 +54,12 @@ type TextEditor struct {
 	pad   int32
 	// OnNotFound is told a text that Find did not find.
 	OnNotFound func(what string)
+	// OnEdit is told every change the user makes to the text.
+	OnEdit  func()
+	setting bool // SetText changes the text, not the user
 }
+
+const editorUnsaved = "● Unsaved changes"
 
 // NewTextEditor creates a TextEditor on parent; the program has called win32.LoadRichEdit.
 func NewTextEditor(t *Theme, parent win32.HWND, o EditorOptions) (*TextEditor, error) {
@@ -69,18 +76,23 @@ func NewTextEditor(t *Theme, parent win32.HWND, o EditorOptions) (*TextEditor, e
 	e.field = p.TextEdit(o.Limit, idEditorText)
 	win32.SetAccessibleName(e.field, o.Name)
 	e.pos = p.Paragraph("Line 1, column 1", TextSmall, t.Palette.TextSecondary)
+	e.state = p.add(child{style: TextSmall, color: t.Palette.Warning, styled: true}, "STATIC", "", win32.SS_NOPREFIX|win32.SS_RIGHT, 0)
 	if e.view, err = newEditorView(t, p, e.field, o.Syntax); err != nil {
 		p.Destroy()
 		return nil, err
 	}
 	e.view.onWidth = func() { e.Place(e.area, e.pad) }
 	p.OnCommand = func(id, code uint16) {
-		if code != win32.EN_CHANGE {
+		if code != win32.EN_CHANGE || e.setting || e.view.coloring {
 			return
 		}
 		e.showCount("")
 		if id == idEditorText {
 			e.view.changed()
+			e.showState()
+			if e.OnEdit != nil {
+				e.OnEdit()
+			}
 		}
 	}
 	p.OnNotify = func(h *win32.NMHdr) uintptr {
@@ -121,21 +133,56 @@ func (e *TextEditor) Recolor(back Color) {
 	e.panel.SetColor(e.above, pal.TextSecondary)
 	e.panel.SetColor(e.count, pal.TextSecondary)
 	e.panel.SetColor(e.pos, pal.TextSecondary)
+	e.panel.SetColor(e.state, pal.Warning)
 	e.view.changed()
 }
 
 // SetText puts a text into the field; Changed compares with it, and nothing can be undone.
 func (e *TextEditor) SetText(text string) {
 	e.src = newEditorText(text)
+	e.setting = true
 	win32.SetTextEditText(e.field, e.src.shown())
+	e.setting = false
 	e.src.held = e.shown()
+	e.view.first = strings.Split(e.src.held, "\n")
+	e.view.saved = e.view.first
+	e.view.changed()
+	e.showCount("")
 	e.showPosition()
+	e.showState()
 }
 
-// Text returns the text as it is to be saved, with the line ends of the text that SetText was given.
+// Saved says that the program has saved text, which Text returned and the user has not changed since. From now on
+// Changed compares with it. What was done before can still be undone.
+func (e *TextEditor) Saved(text string) {
+	e.src = editorText{orig: text, held: e.shown()}
+	e.view.saved = strings.Split(e.src.held, "\n")
+	e.view.changed()
+	e.showState()
+}
+
+// SetAbove changes the explanation over the text.
+func (e *TextEditor) SetAbove(text string) {
+	win32.SetText(e.above, text)
+	e.Place(e.area, e.pad)
+}
+
+// showState says whether there are changes that are not saved.
+func (e *TextEditor) showState() {
+	text := ""
+	if e.Changed() {
+		text = editorUnsaved
+	}
+	if win32.Text(e.state) != text {
+		win32.SetText(e.state, text)
+		win32.SetAccessibleDescription(e.field, strings.TrimPrefix(text, "● "))
+	}
+}
+
+// Text returns the text as it is to be saved, with the line ends of the text that SetText or Saved was given.
 func (e *TextEditor) Text() string { return e.src.back(win32.Text(e.field)) }
 
-// Changed reports whether the text differs from the one that SetText was given.
+// Changed reports whether the text differs from the one that SetText or Saved was given.
 func (e *TextEditor) Changed() bool { return e.Text() != e.src.orig }
 
 // SetReadOnly makes the text read only or not, e.g. while it is saved.
@@ -174,7 +221,9 @@ func (e *TextEditor) Place(r win32.Rect, pad int32) {
 	text := pad + e.view.width()
 	win32.SetWindowPos(e.view.hwnd, win32.Rect{Left: pad, Top: y, Right: text, Bottom: bottom})
 	win32.SetWindowPos(e.field, win32.Rect{Left: text, Top: y, Right: right, Bottom: bottom})
-	win32.SetWindowPos(e.pos, win32.Rect{Left: pad, Top: bottom + edge, Right: right, Bottom: bottom + edge + line})
+	stateWidth, _ := f.Measure(editorUnsaved, TextSmall)
+	win32.SetWindowPos(e.pos, win32.Rect{Left: pad, Top: bottom + edge, Right: right - stateWidth - gap, Bottom: bottom + edge + line})
+	win32.SetWindowPos(e.state, win32.Rect{Left: right - stateWidth, Top: bottom + edge, Right: right, Bottom: bottom + edge + line})
 	win32.InvalidateAll(e.HWND())
 }
 
