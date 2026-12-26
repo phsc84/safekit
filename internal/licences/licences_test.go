@@ -43,7 +43,7 @@ func TestTexts(t *testing.T) {
 
 func TestCompare(t *testing.T) {
 	mods := []module{{Path: "example.com/a"}, {Path: "example.com/b"}}
-	const head = "Text about and/or, see https://example.com/x for more\n  example.com/indented MIT\n"
+	const head = "Text about and/or, see\nhttps://example.com/x for more, or\nlicenses/Go-modules.txt of a release\n  example.com/indented MIT\n"
 	for _, c := range []struct{ name, list, want string }{
 		{"complete", head + "example.com/a   MIT\nexample.com/b   BSD\n", ""},
 		{"one missing", head + "example.com/a   MIT\n", "example.com/b isn't in THIRD_PARTY_LICENSES"},

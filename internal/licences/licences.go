@@ -168,11 +168,16 @@ func decode(mods []module, b []byte) ([]module, error) {
 }
 
 // compare says which modules the list doesn't name, and which it names that
-// are not built in. A line of a module begins with its path.
+// are not built in. A line of a module begins with its path, and that with a
+// domain, unlike the path of a file.
 func compare(mods []module, list string) error {
 	listed := map[string]bool{}
 	for line := range strings.Lines(list) {
-		if f := strings.Fields(line); len(f) > 1 && line[0] != ' ' && strings.Contains(f[0], "/") && !strings.Contains(f[0], ":") {
+		f := strings.Fields(line)
+		if len(f) < 2 || line[0] == ' ' {
+			continue
+		}
+		if domain, _, ok := strings.Cut(f[0], "/"); ok && strings.Contains(domain, ".") && !strings.Contains(domain, ":") {
 			listed[f[0]] = true
 		}
 	}
