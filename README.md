@@ -6,8 +6,9 @@ What RestoreSafe, TidySafe and DeskSafe have in common, in one Go module. It is 
 |---|---|
 | `cmd/ci` | runs the checks of a project the same way on a PC and on a CI runner ([docs/SPEC-ci.md](docs/SPEC-ci.md)) |
 | `cmd/quality` | measures the quality of a project (its own `docs/SPEC-quality.md`) |
+| `cmd/winres` | names the version of a build and writes its Windows resources: icon, manifest, version information ([docs/SPEC-winres.md](docs/SPEC-winres.md)) |
 
-Both use the Go standard library only.
+They use the Go standard library only.
 
 | Package | Holds |
 |---|---|
@@ -19,7 +20,7 @@ Not here: code that writes, moves or deletes files of the user. Each program has
 ## Use in a project
 
 ```powershell
-go get -tool github.com/phsc84/safekit/cmd/ci@v0.3.0 github.com/phsc84/safekit/cmd/quality@v0.3.0
+go get -tool github.com/phsc84/safekit/cmd/ci@v0.6.0 github.com/phsc84/safekit/cmd/quality@v0.6.0 github.com/phsc84/safekit/cmd/winres@v0.6.0
 go tool ci fast
 go tool quality guard
 ```
