@@ -56,6 +56,7 @@ One package per line: its path relative to the module and a number; `#` starts a
 Four checks at a time; each shows its output when it has ended. For every target: `go vet`, `go build -trimpath`, staticcheck, govulncheck, deadcode. Once: `gofmt -l`, `go mod tidy -diff`. Then:
 
 - **deadcode:** a function that is unreachable on every target, tests included, is a failure, unless `deadcodeAllowed` matches it. With `testOnly`, so is a function that only tests call, outside `support`.
+- **licences:** `licences check` ([SPEC-licences.md](SPEC-licences.md)), in a project with `scripts/licences.json`.
 - **size:** `quality guard` (a function or file went above a limit since the last results).
 
 ### 6.2 test

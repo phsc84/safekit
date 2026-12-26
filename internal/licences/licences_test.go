@@ -1,0 +1,139 @@
+package licences
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func put(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTexts(t *testing.T) {
+	dir := t.TempDir()
+	mod := func(name, file, text string) module {
+		put(t, filepath.Join(dir, name, file), text)
+		return module{Path: name, Version: "v1", Dir: filepath.Join(dir, name)}
+	}
+	a := mod("a", "LICENSE.md", "text A\r\nmore")
+	mod("a", "NOTICE", "notice A")
+	b, err := texts([]module{a, mod("b", "copying", "text B")})
+	if s := string(b); err != nil || !strings.Contains(s, "a v1: LICENSE.md\n================\n\ntext A\nmore") ||
+		!strings.Contains(s, "notice A") || !strings.Contains(s, "text B") {
+		t.Errorf("%s, %v", b, err)
+	}
+	for name, m := range map[string]module{"no licence": mod("c", "README", "x"), "only a notice": mod("d", "NOTICE", "x")} {
+		if _, err := texts([]module{a, m}); err == nil || !strings.Contains(err.Error(), "has no licence file") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := texts([]module{{Path: "gone", Dir: filepath.Join(dir, "gone")}}); err == nil {
+		t.Error("a missing folder is no error")
+	}
+}
+
+func TestCompare(t *testing.T) {
+	mods := []module{{Path: "example.com/a"}, {Path: "example.com/b"}}
+	const head = "Text about and/or, see https://example.com/x for more\n  example.com/indented MIT\n"
+	for _, c := range []struct{ name, list, want string }{
+		{"complete", head + "example.com/a   MIT\nexample.com/b   BSD\n", ""},
+		{"one missing", head + "example.com/a   MIT\n", "example.com/b isn't in THIRD_PARTY_LICENSES"},
+		{"one too many", "example.com/a MIT\nexample.com/b MIT\nexample.com/old MIT\n", "example.com/old is in THIRD_PARTY_LICENSES, but in no program"},
+	} {
+		got := ""
+		if err := compare(mods, c.list); err != nil {
+			got = err.Error()
+		}
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestDecode(t *testing.T) {
+	mods, err := decode(nil, []byte(`{} {"Module":{"Path":"own","Main":true}} {"Module":{"Path":"a","Dir":"x","Replace":{"Path":"../a","Dir":"y"}}}`))
+	if err != nil || len(mods) != 1 || mods[0].Path != "a" || mods[0].Dir != "y" {
+		t.Errorf("%v, %v", mods, err)
+	}
+	if _, err := decode(nil, []byte("{")); err == nil {
+		t.Error("broken output is no error")
+	}
+}
+
+func TestLoad(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "licences.json")
+	for text, ok := range map[string]bool{
+		`{"programs":[{"system":"windows/amd64","package":"./cmd/x"}]}`: true,
+		`{"programs":[]}`: false,
+		`{"programs":[{"system":"windows","package":"./cmd/x"}]}`:   false,
+		`{"programs":[{"system":"windows/amd64"}]}`:                 false,
+		`{"programs":[{"system":"windows/amd64","pkg":"./cmd/x"}]}`: false,
+	} {
+		put(t, file, text)
+		if _, err := load(file); (err == nil) != ok {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+	if _, err := load(file + "x"); err == nil {
+		t.Error("a missing file is no error")
+	}
+}
+
+// TestRun: the whole way in a small project with one module of someone else,
+// which only one of two systems uses.
+func TestRun(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	t.Setenv("GOFLAGS", "-mod=mod")
+	t.Setenv("GOWORK", "off")
+	put(t, "go.mod", "module own\n\ngo 1.27\n\nrequire example.com/dep v1.0.0\n\nreplace example.com/dep => ./dep\n")
+	put(t, "dep/go.mod", "module example.com/dep\n\ngo 1.27\n")
+	put(t, "dep/dep.go", "package dep\n")
+	put(t, "dep/LICENSE", "the licence of dep")
+	put(t, "cmd/p/main.go", "package main\n\nfunc main() {}\n")
+	put(t, "cmd/p/x_darwin.go", "package main\n\nimport _ \"example.com/dep\"\n")
+	put(t, "THIRD_PARTY_LICENSES", "example.com/dep   MIT\n")
+	settings := func(systems ...string) {
+		var p []string
+		for _, s := range systems {
+			p = append(p, `{"system":"`+s+`","package":"./cmd/p"}`)
+		}
+		put(t, "scripts/licences.json", `{"programs":[`+strings.Join(p, ",")+`]}`)
+	}
+	if Used(root) {
+		t.Error("a project without settings uses the tool")
+	}
+	var out bytes.Buffer
+	settings("windows/amd64")
+	if !Used(root) {
+		t.Error("a project with settings doesn't use the tool")
+	}
+	if err := Run([]string{"check"}, &out); err == nil || !strings.Contains(err.Error(), "example.com/dep is in") {
+		t.Errorf("a module that isn't built in: %v", err)
+	}
+	settings("windows/amd64", "darwin/arm64")
+	if err := Run([]string{"check"}, &out); err != nil || !strings.Contains(out.String(), "names all 1 modules") {
+		t.Errorf("%s, %v", out.String(), err)
+	}
+	if err := Run([]string{"write", "texts.txt"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile("texts.txt")
+	if s := string(b); err != nil || !strings.Contains(s, "the licence of dep") || !strings.HasPrefix(s, "Go standard library and runtime: LICENSE") {
+		t.Errorf("%.200s, %v", b, err)
+	}
+	for _, args := range [][]string{nil, {"write"}, {"check", "x"}, {"other"}} {
+		if err := Run(args, &out); err == nil || !strings.HasPrefix(err.Error(), "usage") {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+}

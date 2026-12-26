@@ -71,6 +71,7 @@ A job can turn red without a change of yours: govulncheck learns of new vulnerab
 | staticcheck | staticcheck reports a finding | the step prints file and line |
 | govulncheck | the code calls a function with a known vulnerability | the step prints the call path |
 | deadcode | a function has no caller; with `testOnly` in `ci.json` also when only tests call it | the step prints the functions |
+| licences | `THIRD_PARTY_LICENSES` misses a Go module that is built in, or names one that isn't | correct the list; `go tool licences check` compares |
 | size | a function or file went above a limit of the project's `docs/SPEC-quality.md` section 3, or one that already was got worse | `go tool quality guard` lists them |
 
 The steps from vet to deadcode run for every system in `targets` of `docs/quality/project.json`. The versions of staticcheck, govulncheck and deadcode are in `tools` there (`go tool` means that `go.mod` pins them); there is nothing to install.
@@ -171,5 +172,5 @@ Every step of this job is the project's own; its `docs/GUIDE-ci.md` says what it
 - **Actions.** The workflows use GitHub's own actions (`actions/checkout`, `actions/setup-go`, `actions/upload-artifact`) at a major version (`@v7`). Dependabot reports a new one; read its release notes before you merge it.
 - **Go version.** CI takes it from `go.mod` (`go-version-file`), the only place to change it: `go mod edit -go=<version>`, then `go get -u ./...`, `go get -u tool` and `go mod tidy`.
 - **Names.** The name of a job is its key in `ci.yml` (`static`, `test`, `race`, `fuzz`, `gui`), the same as the argument of `go tool ci` and the same in all programs. A job has no `name:`. A file in `scripts/ci/` that one job reads starts with the name of the job.
-- **The runner.** A change is made in safekit and gets a version. The programs take it with `go get github.com/phsc84/safekit@<version>` and `go mod tidy`; its programs `ci`, `quality` and `winres` come from the same version.
+- **The runner.** A change is made in safekit and gets a version. The programs take it with `go get github.com/phsc84/safekit@<version>` and `go mod tidy`; its programs `ci`, `quality`, `winres` and `licences` come from the same version.
 - **A new job.** Give it a name as above. Add it to the runner, or as a step in `ci.json` to an existing job, to `ci.yml`, to the project's `docs/GUIDE-ci.md`, and its name to the required checks in `.github/rulesets/release-branch.json`. Then run `scripts\apply-rulesets.ps1`. The name there must be the job's key exactly: otherwise GitHub waits for a check that never comes, and nothing can be merged.
