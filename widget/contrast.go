@@ -28,6 +28,7 @@ func HighContrast() Palette {
 		SelectionBar: highlight, Control: face,
 		Key: text, String: text, Literal: text, Comment: text,
 		Unsaved: text, Saved: text,
+		Found: highlight, FoundText: c(win32.COLOR_HIGHLIGHTTEXT),
 	}
 }
 

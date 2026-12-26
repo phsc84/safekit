@@ -29,6 +29,7 @@ type Palette struct {
 	Key, String           Color // parts of a text in a TextEditor
 	Literal, Comment      Color
 	Unsaved, Saved        Color // marks beside changed lines of a TextEditor
+	Found, FoundText      Color // background and text of what its field Find finds
 }
 
 // Light is the light palette.
@@ -66,6 +67,8 @@ var Light = Palette{
 	Comment:       RGB(0x17, 0x7A, 0x3C),
 	Unsaved:       RGB(0xC9, 0x6A, 0x00),
 	Saved:         RGB(0x2B, 0x8A, 0x3E),
+	Found:         RGB(0xFF, 0xE2, 0x7A),
+	FoundText:     RGB(0x1B, 0x20, 0x26),
 }
 
 // Sizes in DIPs.

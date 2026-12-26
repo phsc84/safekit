@@ -58,7 +58,7 @@ func TestTextEditorColors(t *testing.T) {
 	e := shownEditor(t, text)
 	expect := func(what string, at int, want Color) {
 		t.Helper()
-		if got := Color(e.view.doc.Color(at)); got != want {
+		if got, _ := e.view.doc.Color(at); Color(got) != want {
 			t.Errorf("%s: color %06x, want %06x", what, got, want)
 		}
 	}

@@ -53,6 +53,7 @@ func TestPaletteTextContrast(t *testing.T) {
 		"string on surface":         {p.String, p.Surface},
 		"literal on surface":        {p.Literal, p.Surface},
 		"comment on surface":        {p.Comment, p.Surface},
+		"found text":                {p.FoundText, p.Found},
 		"dry run badge":             {p.DryRun, p.DryRunBack},
 		"full badge":                {p.Full, p.FullBack},
 		"diff badge":                {p.Diff, p.DiffBack},

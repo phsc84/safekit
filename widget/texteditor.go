@@ -12,16 +12,20 @@ import (
 // Sizes of a TextEditor, in DIPs.
 const (
 	editorFindWidth = 190
+	editorFindMin   = 60  // in a narrow window
+	editorAboveMin  = 200 // the explanation has a row of its own if there is less room beside Find
 	editorGap       = 8
 	editorEdge      = 4 // above the first line, and around the position
 	editorMinHeight = 60
-	editorCount     = "0000 of 0000" // the room for the place that was found
 )
 
 // IDs of the controls of a TextEditor, which are on a panel of its own.
 const (
 	idEditorText = 1 + iota
 	idEditorFind
+	idEditorClear
+	idEditorBack
+	idEditorNext
 )
 
 // EditorOptions are what a TextEditor needs to know.
@@ -34,7 +38,7 @@ type EditorOptions struct {
 }
 
 // TextEditor edits a plain text, e.g. a YAML file: the text with line numbers and the colors of its language,
-// a field Find with the number of places, and the line and column. It
+// a field Find with buttons and the number of places, and the line and column. It
 // reads and writes no file. Text that was not changed comes back byte for byte. The program passes it the
 // keys (Key) before the dialog manager sees them, and gives it its place (Place).
 type TextEditor struct {
@@ -44,16 +48,16 @@ type TextEditor struct {
 	above win32.HWND
 	find  win32.HWND
 	field win32.HWND
-	count win32.HWND // which of the places Find has found
+	count win32.HWND // how many places Find has found, and which one is selected
+	clear win32.HWND // the buttons of Find
+	back  win32.HWND
+	next  win32.HWND
 	pos   win32.HWND
 	state win32.HWND // says that there are changes that are not saved
 	view  *editorView
 	busy  bool
-	found place      // the selection that count is about
 	area  win32.Rect // what Place was given
 	pad   int32
-	// OnNotFound is told a text that Find did not find.
-	OnNotFound func(what string)
 	// OnEdit is told every change the user makes to the text.
 	OnEdit  func()
 	setting bool // SetText changes the text, not the user
@@ -69,10 +73,7 @@ func NewTextEditor(t *Theme, parent win32.HWND, o EditorOptions) (*TextEditor, e
 	}
 	e := &TextEditor{t: t, panel: p}
 	e.above = p.Paragraph(o.Above, TextBody, t.Palette.TextSecondary)
-	e.find = p.Edit(win32.ES_AUTOHSCROLL, TextBody, idEditorFind)
-	win32.SetCue(e.find, "Find (Ctrl+F)")
-	win32.SetAccessibleName(e.find, "Find")
-	e.count = p.add(child{style: TextSmall, color: t.Palette.TextSecondary, styled: true}, "STATIC", "", win32.SS_NOPREFIX|win32.SS_RIGHT, 0)
+	e.newFind()
 	e.field = p.TextEdit(o.Limit, idEditorText)
 	win32.SetAccessibleName(e.field, o.Name)
 	e.pos = p.Paragraph("Line 1, column 1", TextSmall, t.Palette.TextSecondary)
@@ -83,16 +84,14 @@ func NewTextEditor(t *Theme, parent win32.HWND, o EditorOptions) (*TextEditor, e
 	}
 	e.view.onWidth = func() { e.Place(e.area, e.pad) }
 	p.OnCommand = func(id, code uint16) {
-		if code != win32.EN_CHANGE || e.setting || e.view.coloring {
+		if e.findCommand(id, code) || code != win32.EN_CHANGE || e.setting || e.view.coloring {
 			return
 		}
-		e.showCount("")
-		if id == idEditorText {
-			e.view.changed()
-			e.showState()
-			if e.OnEdit != nil {
-				e.OnEdit()
-			}
+		e.view.changed()
+		e.showCount()
+		e.showState()
+		if e.OnEdit != nil {
+			e.OnEdit()
 		}
 	}
 	p.OnNotify = func(h *win32.NMHdr) uintptr {
@@ -147,7 +146,6 @@ func (e *TextEditor) SetText(text string) {
 	e.view.first = strings.Split(e.src.held, "\n")
 	e.view.saved = e.view.first
 	e.view.changed()
-	e.showCount("")
 	e.showPosition()
 	e.showState()
 }
@@ -204,18 +202,7 @@ func (e *TextEditor) Place(r win32.Rect, pad int32) {
 	win32.SetWindowPos(e.HWND(), r)
 	s, f := e.t.Scale, e.t.Fonts
 	gap, edge, right := s.Px(editorGap), s.Px(editorEdge), r.Width()-pad
-	findWidth := s.Px(editorFindWidth)
-	countWidth, countHeight := f.Measure(editorCount, TextSmall)
-	aboveWidth := max(right-pad-3*gap-findWidth-countWidth, 0)
-	row := max(s.Px(EditHeight), f.MeasureWrapped(win32.Text(e.above), TextBody, max(aboveWidth, s.Px(40))))
-	win32.SetWindowPos(e.above, win32.Rect{Left: pad, Top: edge, Right: pad + aboveWidth, Bottom: edge + row})
-	findHeight := s.Px(EditHeight - 2)
-	top := edge + (row-findHeight)/2
-	win32.SetWindowPos(e.find, win32.Rect{Left: right - findWidth, Top: top, Right: right, Bottom: top + findHeight})
-	countRight, countTop := right-findWidth-gap, edge+(row-countHeight)/2
-	win32.SetWindowPos(e.count, win32.Rect{Left: countRight - countWidth, Top: countTop, Right: countRight, Bottom: countTop + countHeight})
-
-	y := edge + row + gap
+	y := edge + e.placeFind(pad, right) + gap
 	line := f.MeasureWrapped(win32.Text(e.pos), TextSmall, right-pad)
 	bottom := max(r.Height()-line-2*edge, y+s.Px(editorMinHeight))
 	text := pad + e.view.width()
@@ -228,7 +215,7 @@ func (e *TextEditor) Place(r win32.Rect, pad int32) {
 }
 
 // Key handles a key that was pressed in the window and reports whether it was one of the editor's: Ctrl+F,
-// F3 and Shift+F3, Enter and Esc in the field Find, and Tab in the text, which leaves it with Ctrl or
+// F3 and Shift+F3, Enter and Esc (which clears it) in the field Find, and Tab in the text, which leaves it with Ctrl or
 // Shift.
 func (e *TextEditor) Key(vk uintptr) bool {
 	ctrl, shift := win32.KeyDown(win32.VK_CONTROL), win32.KeyDown(win32.VK_SHIFT)
@@ -243,6 +230,7 @@ func (e *TextEditor) Key(vk uintptr) bool {
 	case vk == win32.VK_F3, vk == win32.VK_RETURN && at == e.find:
 		e.Search(shift)
 	case vk == win32.VK_ESCAPE && at == e.find:
+		win32.SetText(e.find, "")
 		win32.SetFocus(e.field)
 	case vk == win32.VK_TAB && at == e.field && (ctrl || shift):
 		win32.FocusNext(win32.TopWindow(e.field), shift)
@@ -254,40 +242,12 @@ func (e *TextEditor) Key(vk uintptr) bool {
 	return true
 }
 
-// Search selects the next place of the text in the field Find, or the one before, and shows which one of how
-// many it is.
-func (e *TextEditor) Search(back bool) {
-	what := win32.Text(e.find)
-	all := findAll(e.shown(), what)
-	if len(all) == 0 {
-		e.showCount("")
-		if what != "" && e.OnNotFound != nil {
-			e.OnNotFound(what)
-		}
-		return
-	}
-	from, to := win32.TextRange(e.field)
-	n := nextPlace(all, place{from, to}, back)
-	e.found = all[n]
-	win32.SelectRange(e.field, e.found.from, e.found.to)
-	e.showCount(fmt.Sprintf("%d of %d", n+1, len(all)))
-}
-
-func (e *TextEditor) showCount(text string) {
-	if win32.Text(e.count) != text {
-		win32.SetText(e.count, text)
-		win32.SetAccessibleDescription(e.find, text)
-	}
-}
-
 // shown is the text in the field, with \n.
 func (e *TextEditor) shown() string { return lineEnds.Replace(win32.Text(e.field)) }
 
 func (e *TextEditor) showPosition() {
 	from, to := win32.TextRange(e.field)
-	if (place{from, to}) != e.found {
-		e.showCount("")
-	}
+	e.showCount()
 	at := to
 	if e.view.doc.CaretFirst() {
 		at = from

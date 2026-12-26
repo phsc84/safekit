@@ -32,6 +32,8 @@ type editorView struct {
 	starts []int   // where the lines start
 	tokens []token // the parts with a color
 	text   int     // the length of the text
+	find   string  // what the field Find looks for
+	hits   []place // where it is
 	// first are the lines that were opened, saved those that were saved last; marks compares the text with them.
 	first, saved []string
 	marks        lineMarks
@@ -131,6 +133,7 @@ func (v *editorView) read() {
 		}
 	}
 	v.tokens = v.syntax.tokens(text)
+	v.hits = findAll(held, v.find)
 	v.colored = place{}
 	if n := max(len(fmt.Sprint(len(v.starts))), numbersDigits); n != v.digits {
 		v.digits = n
@@ -142,7 +145,7 @@ func (v *editorView) read() {
 func (v *editorView) color() {
 	v.read()
 	lines, end := win32.VisibleLines(v.field)
-	if v.syntax == SyntaxNone || len(lines) == 0 {
+	if len(lines) == 0 {
 		return
 	}
 	seen := place{lines[0].Start, min(end, v.text)}
@@ -155,28 +158,49 @@ func (v *editorView) color() {
 	v.coloring = false
 }
 
-// spans returns the colors of all parts of p, also of those between the tokens.
-func (v *editorView) spans(p place) []win32.ColorSpan {
+// spans returns the colors of all parts of p, also of those between the tokens, and their backgrounds. What the
+// field Find finds has a color and a background of its own.
+func (v *editorView) spans(p place) (fore, back []win32.ColorSpan) {
 	pal := v.t.Palette
 	colors := [...]Color{tokenKey: pal.Key, tokenString: pal.String, tokenLiteral: pal.Literal, tokenComment: pal.Comment}
-	var out []win32.ColorSpan
-	at := p.from
-	add := func(to int, c Color) {
-		if to = min(to, p.to); to > at {
-			out = append(out, win32.ColorSpan{From: at, To: to, Color: uint32(c)})
-			at = to
+	t, _ := slices.BinarySearchFunc(v.tokens, p.from, func(t token, from int) int { return t.to - from })
+	// tokensTo adds the colors up to a position.
+	tokensTo := func(at, to int) {
+		add := func(end int, c Color) {
+			if end = min(end, to); end > at {
+				fore = append(fore, win32.ColorSpan{From: at, To: end, Color: uint32(c)})
+				at = end
+			}
 		}
+		for ; t < len(v.tokens) && v.tokens[t].from < to; t++ {
+			add(v.tokens[t].from, pal.Text)
+			add(v.tokens[t].to, colors[v.tokens[t].kind])
+			if v.tokens[t].to > to { // it goes on behind what was found
+				break
+			}
+		}
+		add(to, pal.Text)
 	}
-	first, _ := slices.BinarySearchFunc(v.tokens, p.from, func(t token, from int) int { return t.to - from })
-	for _, t := range v.tokens[first:] {
-		if t.from >= p.to {
+	at := p.from
+	first, _ := slices.BinarySearchFunc(v.hits, p.from+1, func(h place, from int) int { return h.to - from })
+	for _, h := range v.hits[first:] {
+		if h.from >= p.to {
 			break
 		}
-		add(t.from, pal.Text)
-		add(t.to, colors[t.kind])
+		from, to := max(h.from, p.from), min(h.to, p.to)
+		tokensTo(at, from)
+		if from > at {
+			back = append(back, win32.ColorSpan{From: at, To: from, Color: win32.NoColor})
+		}
+		fore = append(fore, win32.ColorSpan{From: from, To: to, Color: uint32(pal.FoundText)})
+		back = append(back, win32.ColorSpan{From: from, To: to, Color: uint32(pal.Found)})
+		at = to
 	}
-	add(p.to, pal.Text)
-	return out
+	tokensTo(at, p.to)
+	if p.to > at {
+		back = append(back, win32.ColorSpan{From: at, To: p.to, Color: win32.NoColor})
+	}
+	return fore, back
 }
 
 // width returns the width of the line numbers in pixels.

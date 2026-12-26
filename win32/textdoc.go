@@ -31,14 +31,17 @@ const (
 	vtRangeFont    = 18
 	vtRangePoint   = 54
 	vtSelFlags     = 58
+	vtFontBack     = 18 // and the next one sets it
 	vtFontColor    = 24
-	vtFontSetColor = 25
 )
 
 var iidTextDocument = windows.GUID{Data1: 0x8CC497C0, Data2: 0xA1DF, Data3: 0x11CE, Data4: [8]byte{0x80, 0x98, 0x00, 0xAA, 0x00, 0x47, 0xBE, 0x5D}}
 
 // TextDoc is the document of a rich edit (ITextDocument). A nil TextDoc has no colors.
 type TextDoc struct{ doc comObject }
+
+// NoColor is the background of a part of a text that has none of its own (tomAutoColor).
+const NoColor = ^uint32(9999997 - 1)
 
 // ColorSpan is a part of a text and its color.
 type ColorSpan struct {
@@ -85,41 +88,45 @@ func (d *TextDoc) CaretFirst() bool {
 	return flags&selectionActiveEnd != 0
 }
 
-// SetColors gives parts of the text their colors. That is not a step of undo, and what has its color already
-// is not painted again.
-func (d *TextDoc) SetColors(spans []ColorSpan) {
-	if d == nil || d.doc == 0 || len(spans) == 0 {
+// SetColors gives parts of the text their colors, and others their backgrounds. That is not a step of undo, and
+// what has its color already is not painted again.
+func (d *TextDoc) SetColors(text, back []ColorSpan) {
+	if d == nil || d.doc == 0 || len(text)+len(back) == 0 {
 		return
 	}
 	var n int32
 	d.doc.call(vtDocUndo, tomSuspend, uintptr(unsafe.Pointer(&n)))
 	d.doc.call(vtDocFreeze, uintptr(unsafe.Pointer(&n)))
-	for _, s := range spans {
-		d.setColor(s)
+	for _, s := range text {
+		d.setColor(s, vtFontColor)
+	}
+	for _, s := range back {
+		d.setColor(s, vtFontBack)
 	}
 	d.doc.call(vtDocUnfreeze, uintptr(unsafe.Pointer(&n)))
 	d.doc.call(vtDocUndo, tomResume, uintptr(unsafe.Pointer(&n)))
 }
 
-func (d *TextDoc) setColor(s ColorSpan) {
+// setColor sets the color that the ITextFont reads with method get.
+func (d *TextDoc) setColor(s ColorSpan, get int) {
 	if font := d.font(s.From, s.To); font != 0 {
 		var now uint32
-		font.call(vtFontColor, uintptr(unsafe.Pointer(&now)))
+		font.call(get, uintptr(unsafe.Pointer(&now)))
 		if now != s.Color { // a mixed part has a value that is no color
-			font.call(vtFontSetColor, uintptr(s.Color))
+			font.call(get+1, uintptr(s.Color))
 		}
 		font.release()
 	}
 }
 
-// Color returns the color of the character at a position, for tests.
-func (d *TextDoc) Color(at int) uint32 {
-	var c uint32
+// Color returns the color of the character at a position, and its background, for tests.
+func (d *TextDoc) Color(at int) (text, back uint32) {
 	if font := d.font(at, at+1); font != 0 {
-		font.call(vtFontColor, uintptr(unsafe.Pointer(&c)))
+		font.call(vtFontColor, uintptr(unsafe.Pointer(&text)))
+		font.call(vtFontBack, uintptr(unsafe.Pointer(&back)))
 		font.release()
 	}
-	return c
+	return text, back
 }
 
 // font returns the ITextFont of a part of the text, 0 if there is none.
