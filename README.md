@@ -7,6 +7,7 @@ What RestoreSafe, TidySafe and DeskSafe have in common, in one Go module. It is 
 | `cmd/ci` | runs the checks of a project the same way on a PC and on a CI runner ([docs/SPEC-ci.md](docs/SPEC-ci.md)); how to read a result and fix a failure: [docs/GUIDE-ci.md](docs/GUIDE-ci.md) |
 | `cmd/quality` | measures the quality of a project (its own `docs/SPEC-quality.md`) |
 | `cmd/winres` | names the version of a build and writes its Windows resources: icon, manifest, version information ([docs/SPEC-winres.md](docs/SPEC-winres.md)) |
+| `cmd/licences` | compares the list of third-party code with what is built, and writes the licence texts for a release ([docs/SPEC-licences.md](docs/SPEC-licences.md)) |
 
 They use the Go standard library only.
 
@@ -20,12 +21,12 @@ Not here: code that writes, moves or deletes files of the user. Each program has
 ## Use in a project
 
 ```powershell
-go get -tool github.com/phsc84/safekit/cmd/ci@v0.6.0 github.com/phsc84/safekit/cmd/quality@v0.6.0 github.com/phsc84/safekit/cmd/winres@v0.6.0
+go get -tool github.com/phsc84/safekit/cmd/ci@v0.7.0 github.com/phsc84/safekit/cmd/quality@v0.7.0 github.com/phsc84/safekit/cmd/winres@v0.7.0 github.com/phsc84/safekit/cmd/licences@v0.7.0
 go tool ci fast
 go tool quality guard
 ```
 
-The project needs `scripts/ci/ci.json` and the files in `docs/quality`.
+The project needs `scripts/ci/ci.json`, `scripts/licences.json` (for a program) and the files in `docs/quality`.
 
 ## Change it
 
