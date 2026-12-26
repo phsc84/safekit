@@ -3,11 +3,13 @@ package ci
 import (
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/phsc84/safekit/internal/check"
+	"github.com/phsc84/safekit/internal/licences"
 	"github.com/phsc84/safekit/internal/measure"
 	"github.com/phsc84/safekit/internal/quality"
 )
@@ -62,6 +64,16 @@ func (r *runner) static() {
 	r.together(tasks)
 
 	r.step("deadcode", func() bool { return r.deadcode(dead, deadWithout) })
+	// The list of third-party code names what is built in (SPEC-licences LI-1).
+	if licences.Used(r.root) {
+		r.step("licences", func() bool {
+			if err := licences.Check(r.root, os.Stdout); err != nil {
+				fmt.Println(err)
+				return r.failStep("licences", err.Error())
+			}
+			return true
+		})
+	}
 	// No function or file goes above a size limit (SPEC-quality section 3).
 	r.step("size", func() bool {
 		if err := quality.Run([]string{"guard"}); err != nil {
