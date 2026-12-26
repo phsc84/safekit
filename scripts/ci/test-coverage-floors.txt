@@ -2,4 +2,5 @@
 internal/check     90
 internal/measure   90
 internal/ci        70
+internal/winres    90
 widget             85
