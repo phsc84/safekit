@@ -58,7 +58,7 @@ func TestTextEditorColors(t *testing.T) {
 	e := shownEditor(t, text)
 	expect := func(what string, at int, want Color) {
 		t.Helper()
-		if got := Color(e.view.doc.Color(at)); got != want {
+		if got, _ := e.view.doc.Color(at); Color(got) != want {
 			t.Errorf("%s: color %06x, want %06x", what, got, want)
 		}
 	}
@@ -244,5 +244,111 @@ func TestWheel(t *testing.T) {
 		if got := w.lines(c.delta, c.per); got != c.want {
 			t.Errorf("turn %d by %d: %d lines, want %d", i, c.delta, got, c.want)
 		}
+	}
+}
+
+// A text that ends with a line end has an empty last line, with a place and a number of its own.
+func TestTextEditorEmptyLastLine(t *testing.T) {
+	for _, text := range []string{"a\n", "a\n\n", numbered(12), numbered(300)} {
+		e := shownEditor(t, text)
+		for range 3 {
+			e.GoTo(len(e.view.starts) - 10)
+			win32.ScrollLines(e.Field(), 100)
+		}
+		settle()
+		lines, _ := win32.VisibleLines(e.Field())
+		n := len(lines)
+		if lines[n-1].Start != len(text) {
+			t.Fatalf("%.12q: the end is not in view", text)
+		}
+		height := int32(14)
+		if n > 2 {
+			height = lines[1].Top - lines[0].Top
+		}
+		if got := lines[n-1].Top - lines[n-2].Top; got != height {
+			t.Errorf("%.12q: the last line is %d px below the one before, want %d", text, got, height)
+		}
+		if bottom := win32.ClientRect(e.Field()).Height(); lines[n-1].Top+height > bottom+1 {
+			t.Errorf("%.12q: the last line is cut off: %d + %d of %d", text, lines[n-1].Top, height, bottom)
+		}
+		guitest.Shot(t, win32.TopWindow(e.HWND()), fmt.Sprintf("editor-last-%d", len(e.view.starts)))
+	}
+}
+
+func TestTextEditorShowsChanges(t *testing.T) {
+	e := shownEditor(t, "one\r\ntwo\r\nthree\r\nfour\r\n")
+	edits := 0
+	e.OnEdit = func() { edits++ }
+	mark := func(line int) Color { // the pixel beside the text, in the middle of the line
+		settle()
+		px := render(t, e.view.hwnd, e.view.width(), win32.ClientRect(e.view.hwnd).Height())
+		top := win32.ClientToScreen(e.Field(), win32.Point{}).Y - win32.ClientToScreen(e.view.hwnd, win32.Point{}).Y
+		e.Place(e.area, e.pad)
+		settle()
+		return px(e.view.width()-1, top+e.view.drawn[line].Top+7)
+	}
+	state := func(what string, unsaved bool) {
+		t.Helper()
+		if got := win32.Text(e.state) != ""; got != unsaved || e.Changed() != unsaved {
+			t.Errorf("%s: says unsaved: %t, changed: %t", what, got, e.Changed())
+		}
+	}
+	state("opened", false)
+	if e.view.tip() != "" || edits != 0 {
+		t.Errorf("without a change: tip %q, %d edits", e.view.tip(), edits)
+	}
+	win32.SelectRange(e.Field(), 4, 7)
+	win32.ReplaceSelection(e.Field(), "zwei")
+	state("changed", true)
+	if edits != 1 || e.view.tip() == "" {
+		t.Errorf("%d edits, tip %q", edits, e.view.tip())
+	}
+	if mark(0) != Light.SurfaceAlt || mark(1) != Light.Unsaved {
+		t.Errorf("marks %06x and %06x", mark(0), mark(1))
+	}
+	guitest.Shot(t, win32.TopWindow(e.HWND()), "editor-unsaved")
+	if edits != 1 {
+		t.Errorf("the colors count as an edit: %d", edits)
+	}
+	text := e.Text()
+	e.Saved(text)
+	state("saved", false)
+	if mark(1) != Light.Saved || text != "one\r\nzwei\r\nthree\r\nfour\r\n" || e.Text() != text {
+		t.Errorf("saved: mark %06x, text %q", mark(1), e.Text())
+	}
+	const undo = 0x0304
+	win32.SendMessage(e.Field(), undo, 0, 0) // back to what was opened, which is not what is saved
+	state("undone", true)
+	if mark(1) != Light.Unsaved {
+		t.Errorf("undone: mark %06x", mark(1))
+	}
+	e.Saved(e.Text())
+	if state("saved again", false); mark(1) != Light.SurfaceAlt {
+		t.Errorf("as at first: mark %06x", mark(1))
+	}
+	win32.SelectRange(e.Field(), 4, 8)
+	win32.ReplaceSelection(e.Field(), "") // the line is gone
+	settle()
+	if e.view.marks.gone[1] != markUnsaved {
+		t.Errorf("a deleted line: %v", e.view.marks)
+	}
+	win32.SelectRange(e.Field(), 0, 0)
+	win32.ReplaceSelection(e.Field(), "zero: 0\n")
+	e.Saved(e.Text())
+	win32.SelectRange(e.Field(), 14, 19)
+	win32.ReplaceSelection(e.Field(), "4")
+	settle()
+	guitest.Shot(t, win32.TopWindow(e.HWND()), "editor-changes")
+	if m := e.view.marks.lines; len(m) != 4 || m[0] != markSaved || m[2] != markUnsaved || m[3] != markNone {
+		t.Errorf("marks %v", m)
+	}
+	above := win32.WindowRect(e.above).Height()
+	e.SetAbove(strings.Repeat("A long explanation. ", 30))
+	if win32.WindowRect(e.above).Height() <= above {
+		t.Error("the longer explanation has no room")
+	}
+	e.SetText("new")
+	if state("another text", false); e.view.tip() != "" {
+		t.Error("another text has marks")
 	}
 }

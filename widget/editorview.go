@@ -15,6 +15,9 @@ import (
 const (
 	numbersPad    = 6 // at both sides
 	numbersDigits = 3 // there is room for at least
+	markRoom      = 6 // between the numbers and the text, for the marks of changed lines
+	markWide      = 4 // not saved: the width tells the marks apart without colors, too
+	markNarrow    = 2 // saved; also the height of the mark where lines are gone
 )
 
 // editorView is what a TextEditor shows with the text of its field: the line numbers beside it, which are a
@@ -26,9 +29,16 @@ type editorView struct {
 	doc    *win32.TextDoc
 	syntax Syntax
 	stale  bool    // the text has changed since read
+	held   string  // the text, with \n
 	starts []int   // where the lines start
 	tokens []token // the parts with a color
 	text   int     // the length of the text
+	find   string  // what the field Find looks for
+	hits   []place // where it is
+	// first are the lines that were opened, saved those that were saved last; marks compares the text with them.
+	first, saved []string
+	marks        lineMarks
+	coloring     bool // the colors are being set, which is no change of the text
 	// colored is the part of the text that has its colors, drawn are the lines beside which the numbers are.
 	colored place
 	drawn   []win32.TextLine
@@ -45,6 +55,10 @@ func newEditorView(t *Theme, p *Panel, field win32.HWND, syntax Syntax) (*editor
 		return nil, err
 	}
 	v.hwnd = h
+	p.Adopt(h)
+	c := p.find(h)
+	c.tipFunc = v.tip
+	p.addTool(c)
 	v.doc = win32.NewTextDoc(field)
 	win32.Subclass(field, v.fieldMessage)
 	return v, nil
@@ -109,7 +123,10 @@ func (v *editorView) read() {
 		return
 	}
 	v.stale = false
-	text := utf16.Encode([]rune(lineEnds.Replace(win32.Text(v.field))))
+	held := lineEnds.Replace(win32.Text(v.field))
+	v.held = held
+	v.marks = marksOf(strings.Split(held, "\n"), v.saved, v.first)
+	text := utf16.Encode([]rune(held))
 	v.text = len(text)
 	v.starts = append(v.starts[:0], 0)
 	for i, c := range text {
@@ -118,6 +135,7 @@ func (v *editorView) read() {
 		}
 	}
 	v.tokens = v.syntax.tokens(text)
+	v.hits = findAll(held, v.find)
 	v.colored = place{}
 	if n := max(len(fmt.Sprint(len(v.starts))), numbersDigits); n != v.digits {
 		v.digits = n
@@ -129,7 +147,7 @@ func (v *editorView) read() {
 func (v *editorView) color() {
 	v.read()
 	lines, end := win32.VisibleLines(v.field)
-	if v.syntax == SyntaxNone || len(lines) == 0 {
+	if len(lines) == 0 {
 		return
 	}
 	seen := place{lines[0].Start, min(end, v.text)}
@@ -137,37 +155,60 @@ func (v *editorView) color() {
 		return
 	}
 	v.colored = seen
+	v.coloring = true
 	v.doc.SetColors(v.spans(seen))
+	v.coloring = false
 }
 
-// spans returns the colors of all parts of p, also of those between the tokens.
-func (v *editorView) spans(p place) []win32.ColorSpan {
+// spans returns the colors of all parts of p, also of those between the tokens, and their backgrounds. What the
+// field Find finds has a color and a background of its own.
+func (v *editorView) spans(p place) (fore, back []win32.ColorSpan) {
 	pal := v.t.Palette
 	colors := [...]Color{tokenKey: pal.Key, tokenString: pal.String, tokenLiteral: pal.Literal, tokenComment: pal.Comment}
-	var out []win32.ColorSpan
-	at := p.from
-	add := func(to int, c Color) {
-		if to = min(to, p.to); to > at {
-			out = append(out, win32.ColorSpan{From: at, To: to, Color: uint32(c)})
-			at = to
+	t, _ := slices.BinarySearchFunc(v.tokens, p.from, func(t token, from int) int { return t.to - from })
+	// tokensTo adds the colors up to a position.
+	tokensTo := func(at, to int) {
+		add := func(end int, c Color) {
+			if end = min(end, to); end > at {
+				fore = append(fore, win32.ColorSpan{From: at, To: end, Color: uint32(c)})
+				at = end
+			}
 		}
+		for ; t < len(v.tokens) && v.tokens[t].from < to; t++ {
+			add(v.tokens[t].from, pal.Text)
+			add(v.tokens[t].to, colors[v.tokens[t].kind])
+			if v.tokens[t].to > to { // it goes on behind what was found
+				break
+			}
+		}
+		add(to, pal.Text)
 	}
-	first, _ := slices.BinarySearchFunc(v.tokens, p.from, func(t token, from int) int { return t.to - from })
-	for _, t := range v.tokens[first:] {
-		if t.from >= p.to {
+	at := p.from
+	first, _ := slices.BinarySearchFunc(v.hits, p.from+1, func(h place, from int) int { return h.to - from })
+	for _, h := range v.hits[first:] {
+		if h.from >= p.to {
 			break
 		}
-		add(t.from, pal.Text)
-		add(t.to, colors[t.kind])
+		from, to := max(h.from, p.from), min(h.to, p.to)
+		tokensTo(at, from)
+		if from > at {
+			back = append(back, win32.ColorSpan{From: at, To: from, Color: win32.NoColor})
+		}
+		fore = append(fore, win32.ColorSpan{From: from, To: to, Color: uint32(pal.FoundText)})
+		back = append(back, win32.ColorSpan{From: from, To: to, Color: uint32(pal.Found)})
+		at = to
 	}
-	add(p.to, pal.Text)
-	return out
+	tokensTo(at, p.to)
+	if p.to > at {
+		back = append(back, win32.ColorSpan{From: at, To: p.to, Color: win32.NoColor})
+	}
+	return fore, back
 }
 
 // width returns the width of the line numbers in pixels.
 func (v *editorView) width() int32 {
 	w, _ := v.t.Fonts.Measure(strings.Repeat("0", v.digits), TextMono)
-	return w + 2*v.t.Scale.Px(numbersPad)
+	return w + 2*v.t.Scale.Px(numbersPad) + v.t.Scale.Px(markRoom)
 }
 
 // follow draws the line numbers anew if other lines are in view, or at another place.
@@ -185,7 +226,8 @@ func (v *editorView) paint(hdc uintptr, r win32.Rect) {
 	top := win32.ClientToScreen(v.field, win32.Point{}).Y - win32.ClientToScreen(v.hwnd, win32.Point{}).Y
 	v.drawn, _ = win32.VisibleLines(v.field)
 	_, height := v.t.Fonts.Measure("0", TextMono)
-	r.Right -= v.t.Scale.Px(numbersPad)
+	edge := r.Right
+	r.Right -= v.t.Scale.Px(numbersPad + markRoom)
 	for i, l := range v.drawn {
 		n, ok := slices.BinarySearch(v.starts, l.Start)
 		if !ok { // Windows breaks a line that is very long
@@ -196,8 +238,44 @@ func (v *editorView) paint(hdc uintptr, r win32.Rect) {
 		if i+1 < len(v.drawn) {
 			r.Bottom = top + v.drawn[i+1].Top
 		}
+		v.paintMarks(hdc, n, win32.Rect{Left: r.Right, Top: r.Top, Right: edge, Bottom: r.Bottom})
 		text(hdc, v.t, fmt.Sprint(n+1), r, TextMono, pal.TextSecondary, win32.DT_RIGHT|win32.DT_SINGLELINE|win32.DT_VCENTER|win32.DT_NOPREFIX)
 	}
+}
+
+// paintMarks draws the marks of line n (from 0) at the right edge of r, which is beside the line.
+func (v *editorView) paintMarks(hdc uintptr, n int, r win32.Rect) {
+	s, pal := v.t.Scale, v.t.Palette
+	look := func(m lineMark) (width int32, c Color) {
+		if m == markUnsaved {
+			return s.Px(markWide), pal.Unsaved
+		}
+		return s.Px(markNarrow), pal.Saved
+	}
+	if m := v.marks.lines[n]; m != markNone {
+		width, c := look(m)
+		fill(hdc, win32.Rect{Left: r.Right - width, Top: r.Top, Right: r.Right, Bottom: r.Bottom}, c)
+	}
+	gone := func(m lineMark, top int32) {
+		if m != markNone {
+			_, c := look(m)
+			fill(hdc, win32.Rect{Left: r.Left, Top: top, Right: r.Right, Bottom: top + s.Px(markNarrow)}, c)
+		}
+	}
+	gone(v.marks.gone[n], r.Top)
+	if n+1 == len(v.marks.lines) {
+		gone(v.marks.gone[n+1], r.Bottom-s.Px(markNarrow))
+	}
+}
+
+// tip explains the marks when there are any.
+func (v *editorView) tip() string {
+	v.read()
+	marked := func(m lineMark) bool { return m != markNone }
+	if !slices.ContainsFunc(v.marks.lines, marked) && !slices.ContainsFunc(v.marks.gone, marked) {
+		return ""
+	}
+	return "Wide mark (amber): changed, not saved yet\nNarrow mark (green): changed and saved\nMark between two lines: lines were deleted there"
 }
 
 func (v *editorView) message(_ win32.HWND, msg uint32, wparam, lparam uintptr) (uintptr, bool) {

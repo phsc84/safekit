@@ -71,17 +71,31 @@ func TestTextEditorTab(t *testing.T) {
 }
 
 func TestTextEditorFinds(t *testing.T) {
-	e := testEditor(t)
-	e.SetText("one\ntwo\nthree\nTwo\n")
-	missing := ""
-	e.OnNotFound = func(what string) { missing = what }
+	e := shownEditor(t, "one\ntwo\nthree\nTwo\n") // a hidden button takes no clicks
+	enabled := func(clear, step bool) {
+		t.Helper()
+		if a, b, c := win32.IsEnabled(e.clear), win32.IsEnabled(e.back), win32.IsEnabled(e.next); a != clear || b != step || c != step {
+			t.Errorf("find %q: buttons enabled %t %t %t", win32.Text(e.find), a, b, c)
+		}
+	}
+	enabled(false, false)
 	win32.SetText(e.Find(), "TWO")
+	if got := win32.Text(e.count); got != "2 found" {
+		t.Errorf("count before a search: %q", got)
+	}
+	enabled(true, true)
 	for i, c := range []struct {
 		back  bool
 		want  int
 		count string
 	}{{false, 4, "1 of 2"}, {false, 14, "2 of 2"}, {false, 4, "1 of 2"}, {true, 14, "2 of 2"}} { // at the end it goes on from the start
-		e.Search(c.back)
+		if i%2 == 0 {
+			e.Search(c.back)
+		} else if c.back {
+			win32.SendMessage(e.back, win32.BM_CLICK, 0, 0)
+		} else {
+			win32.SendMessage(e.next, win32.BM_CLICK, 0, 0)
+		}
 		if from, to := win32.TextRange(e.Field()); from != c.want || to != c.want+3 {
 			t.Errorf("search %d: found %d–%d, want %d", i, from, to, c.want)
 		}
@@ -92,22 +106,25 @@ func TestTextEditorFinds(t *testing.T) {
 	if got := win32.Text(e.pos); got != "Line 4, column 4" {
 		t.Errorf("position %q", got)
 	}
-	win32.SelectRange(e.Field(), 0, 0) // the count is only about what was found
-	if got := win32.Text(e.count); got != "" {
+	win32.SelectRange(e.Field(), 0, 0) // no place is selected
+	if got := win32.Text(e.count); got != "2 found" {
 		t.Errorf("count at another place: %q", got)
 	}
-	e.Search(false)
-	win32.SetText(e.Find(), "")
-	if got := win32.Text(e.count); got != "" {
-		t.Errorf("count of another text: %q", got)
+	win32.ReplaceSelection(e.Field(), "two ")
+	if got := win32.Text(e.count); got != "3 found" {
+		t.Errorf("count after typing: %q", got)
 	}
-	if e.Search(false); missing != "" {
-		t.Errorf("nothing to find: told %q", missing)
-	}
+	e.SetText("one\ntwo\nthree\nTwo\n")
 	win32.SetText(e.Find(), "nowhere")
-	if e.Search(false); missing != "nowhere" {
-		t.Errorf("not found: told %q", missing)
+	enabled(true, false)
+	if e.Search(false); win32.Text(e.count) != "Not found" {
+		t.Errorf("count of what is not there: %q", win32.Text(e.count))
 	}
+	win32.SendMessage(e.clear, win32.BM_CLICK, 0, 0)
+	if win32.Text(e.find) != "" || win32.Text(e.count) != "" {
+		t.Errorf("cleared: %q, %q", win32.Text(e.find), win32.Text(e.count))
+	}
+	enabled(false, false)
 	e.GoTo(3)
 	if from, to := win32.TextRange(e.Field()); from != 8 || to != 13 {
 		t.Errorf("line 3: %d–%d", from, to)
@@ -136,14 +153,21 @@ func TestTextEditorKeys(t *testing.T) {
 	if e.Key(win32.VK_TAB) {
 		t.Error("Tab does not leave the field Find")
 	}
-	if !e.Key(win32.VK_ESCAPE) || win32.Focus() != e.Field() {
-		t.Error("Esc does not go back to the text")
+	if !e.Key(win32.VK_ESCAPE) || win32.Focus() != e.Field() || win32.Text(e.Find()) != "" {
+		t.Error("Esc does not clear the search and go back to the text")
+	}
+	// A button that has the focus and is disabled gives it away.
+	win32.SetText(e.Find(), "one")
+	win32.SetFocus(e.next)
+	e.SetText("two\n")
+	if win32.Focus() != e.Find() {
+		t.Error("a disabled button keeps the focus")
 	}
 }
 
 func TestTextEditorPlaces(t *testing.T) {
 	e := testEditor(t)
-	for _, width := range []int32{700, 320} {
+	for _, width := range []int32{900, 560, 320} {
 		e.Place(win32.Rect{Right: width, Bottom: 400}, 20)
 		area := win32.WindowRect(e.HWND())
 		last := area.Top
@@ -157,14 +181,25 @@ func TestTextEditorPlaces(t *testing.T) {
 		if n, f := win32.WindowRect(e.view.hwnd), win32.WindowRect(e.field); f.Left != n.Right || f.Top != n.Top || f.Bottom != n.Bottom || f.Right != area.Right-20 {
 			t.Errorf("width %d: the text at %v beside its numbers at %v", width, f, n)
 		}
-		if a, c, f := win32.WindowRect(e.above), win32.WindowRect(e.count), win32.WindowRect(e.find); a.Right > c.Left || c.Right > f.Left {
-			t.Errorf("width %d: %v, %v, %v lie over each other", width, a, c, f)
+		a, x := win32.WindowRect(e.above), area.Left+20
+		if (width == 900) != (a.Bottom > win32.WindowRect(e.find).Top) {
+			t.Errorf("width %d: the explanation at %v, Find at %v", width, a, win32.WindowRect(e.find))
+		}
+		if width == 900 {
+			x = a.Right
+		}
+		for _, h := range []win32.HWND{e.count, e.find, e.clear, e.back, e.next} {
+			r := win32.WindowRect(h)
+			if r.Left < x || r.Right <= r.Left || r.Bottom > win32.WindowRect(e.field).Top {
+				t.Errorf("width %d: %s at %v, expected behind %d", width, win32.Class(h), r, x)
+			}
+			x = r.Right
+		}
+		if x != area.Right-20 {
+			t.Errorf("width %d: the buttons end at %d in %v", width, x, area)
 		}
 		if need := e.t.Fonts.MeasureWrapped(win32.Text(e.above), TextBody, win32.ClientRect(e.above).Width()); need > win32.ClientRect(e.above).Height() {
 			t.Errorf("width %d: the explanation is cut off", width)
-		}
-		if a, f := win32.WindowRect(e.above), win32.WindowRect(e.find); a.Right > f.Left || f.Right != area.Right-20 {
-			t.Errorf("width %d: Find at %v beside %v", width, f, a)
 		}
 	}
 	e.Recolor(Light.SurfaceAlt)

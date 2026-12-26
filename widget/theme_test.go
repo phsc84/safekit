@@ -53,6 +53,7 @@ func TestPaletteTextContrast(t *testing.T) {
 		"string on surface":         {p.String, p.Surface},
 		"literal on surface":        {p.Literal, p.Surface},
 		"comment on surface":        {p.Comment, p.Surface},
+		"found text":                {p.FoundText, p.Found},
 		"dry run badge":             {p.DryRun, p.DryRunBack},
 		"full badge":                {p.Full, p.FullBack},
 		"diff badge":                {p.Diff, p.DiffBack},
@@ -60,6 +61,16 @@ func TestPaletteTextContrast(t *testing.T) {
 	} {
 		if c := contrast(pair[0], pair[1]); c < 4.5 {
 			t.Errorf("%s: contrast %.2f, want at least 4.5", name, c)
+		}
+	}
+}
+
+// Marks are no text: 3:1 is enough (WCAG 1.4.11).
+func TestMarksContrast(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]Color{"unsaved": Light.Unsaved, "saved": Light.Saved} {
+		if got := contrast(c, Light.SurfaceAlt); got < 3 {
+			t.Errorf("mark %s: contrast %.2f, want at least 3", name, got)
 		}
 	}
 }
