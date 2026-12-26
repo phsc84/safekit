@@ -165,10 +165,11 @@ func (e *TextEditor) SetAbove(text string) {
 	e.Place(e.area, e.pad)
 }
 
-// showState says whether there are changes that are not saved.
+// showState says whether there are changes that are not saved. The view knows that the text has changed.
 func (e *TextEditor) showState() {
+	e.view.read()
 	text := ""
-	if e.Changed() {
+	if e.src.back(e.view.held) != e.src.orig {
 		text = editorUnsaved
 	}
 	if win32.Text(e.state) != text {

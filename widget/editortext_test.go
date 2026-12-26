@@ -3,6 +3,7 @@ package widget
 import (
 	"strings"
 	"testing"
+	"unicode/utf16"
 )
 
 func TestEditorText(t *testing.T) {
@@ -49,5 +50,21 @@ func TestUnits(t *testing.T) {
 	const text = "a😀b\nc"
 	if units(text) != 6 || unitsOf(text, 1, 4) != "😀b" || unitsOf(text, 5, 99) != "c" || unitsOf(text, 9, 99) != "" {
 		t.Errorf("%d %q %q", units(text), unitsOf(text, 1, 4), unitsOf(text, 5, 99))
+	}
+}
+
+func TestLineColumnCountsAsWindows(t *testing.T) {
+	text := "a😀b\nüx\n\xff\n" // the smiley is two units, a byte that is no UTF-8 is one
+	line, col := 1, 1
+	for pos, u := range utf16.Encode([]rune(text)) {
+		if l, c := lineColumn(text, pos); l != line || c != col {
+			t.Errorf("position %d: line %d, column %d, want %d, %d", pos, l, c, line, col)
+		}
+		if col++; u == '\n' {
+			line, col = line+1, 1
+		}
+	}
+	if l, c := lineColumn(text, units(text)+5); l != line || c != col {
+		t.Errorf("behind the end: line %d, column %d", l, c)
 	}
 }

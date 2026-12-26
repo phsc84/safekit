@@ -29,6 +29,7 @@ type editorView struct {
 	doc    *win32.TextDoc
 	syntax Syntax
 	stale  bool    // the text has changed since read
+	held   string  // the text, with \n
 	starts []int   // where the lines start
 	tokens []token // the parts with a color
 	text   int     // the length of the text
@@ -123,6 +124,7 @@ func (v *editorView) read() {
 	}
 	v.stale = false
 	held := lineEnds.Replace(win32.Text(v.field))
+	v.held = held
 	v.marks = marksOf(strings.Split(held, "\n"), v.saved, v.first)
 	text := utf16.Encode([]rune(held))
 	v.text = len(text)

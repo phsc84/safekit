@@ -56,11 +56,13 @@ func lineRange(text string, line int) (from, to int) {
 // lineColumn returns the line and column (from 1) of a position.
 func lineColumn(text string, pos int) (line, col int) {
 	line, col = 1, 1
-	for _, u := range utf16.Encode([]rune(text)) {
-		if pos--; pos < 0 {
+	for _, c := range text { // only up to pos: it is asked for with every key
+		size := max(utf16.RuneLen(c), 1)
+		if pos <= 0 {
 			break
 		}
-		if col++; u == '\n' {
+		col += min(size, pos)
+		if pos -= size; c == '\n' {
 			line, col = line+1, 1
 		}
 	}
