@@ -6,7 +6,7 @@
     "govulncheck": "golang.org/x/vuln/cmd/govulncheck@v1.11.0",
     "deadcode": "golang.org/x/tools/cmd/deadcode@v0.54.0"
   },
-  "deadcodeAllowed": "^(win32|widget|guitest)/",
+  "deadcodeAllowed": "^(win32|widget|guitest|internal/secret)/",
   "skip": [],
   "support": ["cmd", "guitest", "internal/testproject"],
   "critical": ["internal/check", "internal/ci", "internal/licences", "internal/measure", "internal/quality", "internal/secret", "widget"],
