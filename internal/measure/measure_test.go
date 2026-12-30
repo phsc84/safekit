@@ -188,6 +188,8 @@ func TestLevels(t *testing.T) {
 		{"no mutants at all", func(_ *Project, r *Results, _ *Evidence) { r.Mutation = nil }, 2},
 		{"a failure test that is gone", func(_ *Project, r *Results, _ *Evidence) { r.Tests = nil }, 2},
 		{"no operations", func(_ *Project, _ *Results, e *Evidence) { e.Operations = nil }, 2},
+		{"no operations, with a reason", func(_ *Project, _ *Results, e *Evidence) { e.Operations, e.NoOperations = nil, "a library" }, 4},
+		{"no operations, with an empty reason", func(_ *Project, _ *Results, e *Evidence) { e.Operations, e.NoOperations = nil, " " }, 2},
 		{"the last review found something", func(_ *Project, _ *Results, e *Evidence) { e.Reviews[2].Serious = 1 }, 2},
 		{"no review", func(_ *Project, _ *Results, e *Evidence) { e.Reviews = nil }, 2},
 		{"one clean review only", func(_ *Project, _ *Results, e *Evidence) { e.Reviews[1].Serious = 1 }, 3},
@@ -318,5 +320,25 @@ func f(a, b int, ok bool) (int, error) {
 	}
 	if _, err := in.File("p.go", []byte("package")); err == nil {
 		t.Error("a broken file was accepted")
+	}
+}
+
+// A reason for having no operations is in the report, and can't hide some.
+func TestNoOperations(t *testing.T) {
+	p, r, e, now := mature()
+	if bad := e.Check(); len(bad) != 0 {
+		t.Errorf("operations without such a reason: %q", bad)
+	}
+	e.NoOperations = "a library"
+	if bad := e.Check(); len(bad) != 1 {
+		t.Errorf("a reason, and operations all the same: %q", bad)
+	}
+	e.Operations = nil
+	if bad := e.Check(); len(bad) != 0 {
+		t.Errorf("a reason: %q", bad)
+	}
+	text := Report("x", p, r, e, now)
+	if !strings.Contains(text, "No operation changes files of the user: a library") || strings.Contains(text, "| Operation |") {
+		t.Errorf("the report:\n%s", text)
 	}
 }
