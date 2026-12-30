@@ -39,7 +39,9 @@ func CopyText(owner HWND, text string) error { return secret.CopyText(owner, tex
 // so that Windows keeps it out of the clipboard history and the cloud
 // clipboard, and clipboard monitors leave it alone. It zeroes its UTF-16
 // copy afterwards; the clipboard keeps its own. It returns the clipboard's
-// sequence number with the secret on it, for ClearSecretCopy.
+// sequence number with the secret on it, for ClearSecretCopy; 0 if another
+// program has replaced it already, so there is nothing to clear. With an error,
+// it has put nothing there.
 func CopySecret(owner HWND, text []byte) (uint32, error) { return secret.Copy(owner, text) }
 
 // ClipboardSequence returns the clipboard's sequence number, which Windows

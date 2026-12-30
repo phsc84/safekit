@@ -1,5 +1,5 @@
 {
-  "commit": "b54f510",
+  "commit": "d1301fa",
   "date": "2026-12-30",
   "checks": {
     "deadcode": [],
@@ -11,7 +11,7 @@
   },
   "size": {
     "files": 100,
-    "functions": 727,
+    "functions": 729,
     "over": [
       {
         "name": "widget/tiles.go TileView.message",
@@ -72,8 +72,8 @@
       "reached": 490
     },
     "internal/secret": {
-      "statements": 125,
-      "reached": 118
+      "statements": 134,
+      "reached": 129
     },
     "internal/testproject": {
       "statements": 34,
@@ -100,8 +100,8 @@
     "internal/licences": "199191dbfda16970",
     "internal/measure": "b9e98588432ddf43",
     "internal/quality": "22d9b488bac5b170",
-    "internal/secret": "11f30262a1d591c6",
-    "widget": "137a58542a2f0995"
+    "internal/secret": "ae76ad5936148b9b",
+    "widget": "b3be2f4f8e6f447b"
   },
   "tests": []
 }
