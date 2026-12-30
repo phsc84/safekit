@@ -44,7 +44,7 @@ func SetText(hwnd HWND, text string) {
 func shownIn(class string, style uint32, text string) string {
 	switch strings.ToUpper(class) {
 	case "EDIT":
-		if style&ES_READONLY != 0 {
+		if style&ES_MULTILINE != 0 && style&ES_READONLY != 0 {
 			text = Lines(text)
 		}
 		if style&ES_MULTILINE != 0 {

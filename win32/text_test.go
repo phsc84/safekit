@@ -119,7 +119,7 @@ func TestOtherLineEndsAreShown(t *testing.T) {
 		style uint32
 		want  string
 	}{
-		{"EDIT", ES_MULTILINE | ES_READONLY, strings.ReplaceAll(lines, "\n", "\r\n")}, {"EDIT", ES_MULTILINE, text}, {"EDIT", 0, text},
+		{"EDIT", ES_MULTILINE | ES_READONLY, strings.ReplaceAll(lines, "\n", "\r\n")}, {"EDIT", ES_MULTILINE, text}, {"EDIT", 0, text}, {"EDIT", ES_READONLY, text},
 		{"STATIC", 0, lines}, {"STATIC", SS_ENDELLIPSIS, one}, {"BUTTON", 0, one}, {"BUTTON", BS_MULTILINE, lines},
 	} {
 		h, err := CreateWindow(0, c.class, "", c.style, 0, 0, 100, 100, 0, 0)

@@ -577,6 +577,9 @@ func TestSplitterReportsItsNewTop(t *testing.T) {
 	win32.SendMessage(s.HWND(), win32.WM_MOUSEMOVE, 0, at(10, 24))
 	win32.SendMessage(s.HWND(), win32.WM_LBUTTONUP, 0, at(10, 24))
 	win32.SendMessage(s.HWND(), win32.WM_MOUSEMOVE, 0, at(10, 50)) // released
+	win32.SendMessage(s.HWND(), win32.WM_LBUTTONDOWN, 0, at(10, 4))
+	win32.ReleaseCapture() // as when another window takes the mouse
+	win32.SendMessage(s.HWND(), win32.WM_MOUSEMOVE, 0, at(10, 50))
 	if len(tops) != 1 || tops[0] != 120 {
 		t.Fatalf("tops %v, want [120]", tops)
 	}

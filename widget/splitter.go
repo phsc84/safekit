@@ -60,6 +60,8 @@ func (s *Splitter) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) 
 			s.OnMove(pt.Y - s.grab)
 		}
 		return 0, true
+	case win32.WM_CAPTURECHANGED: // another window took the mouse
+		s.dragging = false
 	case win32.WM_LBUTTONUP:
 		if s.dragging {
 			s.dragging = false
