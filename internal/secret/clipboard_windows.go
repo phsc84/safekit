@@ -3,9 +3,9 @@
 package secret
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -52,7 +52,7 @@ func CopyText(owner windows.HWND, text string) error {
 // has replaced it already, so there is nothing to clear. With an error, it has
 // put nothing there.
 func Copy(owner windows.HWND, secret []byte) (uint32, error) {
-	if !utf8.Valid(secret) || bytes.IndexByte(secret, 0) >= 0 {
+	if !utf8.Valid(secret) || slices.Contains(secret, 0) {
 		return 0, errNoText
 	}
 	u := toUTF16(secret)
