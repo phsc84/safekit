@@ -45,7 +45,13 @@ var ErrLoneSurrogate = errors.New("the text contains a lone surrogate")
 // caller zeroes the returned bytes. Text with a lone surrogate returns
 // ErrLoneSurrogate and no bytes; the control is cleared all the same.
 func Read(hwnd windows.HWND) ([]byte, error) {
-	buf := Buffer(hwnd)
+	out, err := decode(Buffer(hwnd))
+	Overwrite(hwnd)
+	return out, err
+}
+
+// decode converts buf to UTF-8 and zeroes it.
+func decode(buf []uint16) ([]byte, error) {
 	// At most 3 UTF-8 bytes per UTF-16 unit: out never grows, so no copy of
 	// the secret is left behind by a reallocation.
 	out := make([]byte, 0, len(buf)*3)
@@ -75,7 +81,6 @@ func Read(hwnd windows.HWND) ([]byte, error) {
 		buf[i] = 0
 	}
 	runtime.KeepAlive(enc)
-	Overwrite(hwnd)
 	if err != nil {
 		for i := range out {
 			out[i] = 0
@@ -90,8 +95,10 @@ func Read(hwnd windows.HWND) ([]byte, error) {
 // outside printable ASCII, one that not every keyboard layout can type.
 // It reads the text into a buffer that it zeroes, as Read
 // does, and leaves the control's text as it is.
-func HasNonASCII(hwnd windows.HWND) bool {
-	buf := Buffer(hwnd)
+func HasNonASCII(hwnd windows.HWND) bool { return nonASCII(Buffer(hwnd)) }
+
+// nonASCII looks through buf and zeroes it.
+func nonASCII(buf []uint16) bool {
 	found := false
 	for i, u := range buf {
 		if u < 0x20 || u > 0x7E {

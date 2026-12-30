@@ -173,6 +173,47 @@ func TestHasNonASCII(t *testing.T) {
 	}
 }
 
+// What held the secret is zeroed, also when it is refused.
+func TestBuffersAreZeroed(t *testing.T) {
+	for _, text := range [][]uint16{units("pässwörd 😀"), {'p', 0xD800, 'a'}} {
+		buf := slices.Clone(text)
+		decode(buf) //nolint:errcheck // the second is refused
+		if slices.ContainsFunc(buf, func(u uint16) bool { return u != 0 }) {
+			t.Errorf("decode left %v", buf)
+		}
+		copy(buf, text)
+		if !nonASCII(buf) || slices.ContainsFunc(buf, func(u uint16) bool { return u != 0 }) {
+			t.Errorf("nonASCII left %v", buf)
+		}
+	}
+}
+
+// The control gets a filler as long as the secret before it is emptied, so
+// that its own buffer does not keep it.
+func TestOverwriteFillsBeforeItEmpties(t *testing.T) {
+	edit := window(t, "EDIT", esPassword|esAutoHScroll)
+	enter(t, edit, units("secret"))
+	var got []string
+	var old uintptr
+	proc := windows.NewCallback(func(hwnd, msg, wparam uintptr, lparam *uint16) uintptr {
+		if msg == wmSetText {
+			got = append(got, windows.UTF16PtrToString(lparam))
+		}
+		r, _, _ := user32.NewProc("CallWindowProcW").Call(old, hwnd, msg, wparam, uintptr(unsafe.Pointer(lparam)))
+		return r
+	})
+	const gwlpWndProc = ^uintptr(3) // -4
+	setProc := user32.NewProc("SetWindowLongPtrW")
+	if old, _, _ = setProc.Call(uintptr(edit), gwlpWndProc, proc); old == 0 {
+		t.Fatal("test setup: the messages can't be seen")
+	}
+	Overwrite(edit)
+	setProc.Call(uintptr(edit), gwlpWndProc, old)
+	if !slices.Equal(got, []string{"******", ""}) {
+		t.Errorf("the control got %q", got)
+	}
+}
+
 func TestToUTF16MatchesStringConversion(t *testing.T) {
 	for _, s := range []string{"", "K7QF2-9M2DX", "Grüße €", "key 😀"} {
 		want, err := windows.UTF16FromString(s)
