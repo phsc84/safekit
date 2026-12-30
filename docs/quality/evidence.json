@@ -1,5 +1,7 @@
 {
-  "reviews": [],
+  "reviews": [
+    {"date": "2026-12-30", "what": "first full review, all code and documents", "serious": 5, "items": "text editor changed characters; secret stayed on a busy clipboard; files with odd names not measured; failed deadcode hid findings; mutants that did not start counted as noticed"}
+  ],
   "realUseSince": "",
   "defects": [],
   "checklist": {"file": "", "passed": ""},

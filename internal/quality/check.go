@@ -9,6 +9,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -82,14 +83,22 @@ func (r *repo) commit() (string, error) {
 
 // goFiles lists the Go files Git knows, with / in the paths.
 func (r *repo) goFiles() ([]string, error) {
-	out, err := output(r.root, nil, "git", "ls-files", "--cached", "--others", "--exclude-standard", "*.go")
+	out, err := output(r.root, nil, "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.go")
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(strings.Fields(out), func(f string) bool {
+	var files []string
+	for f := range strings.SplitSeq(strings.TrimSuffix(out, "\x00"), "\x00") {
 		_, err := os.Stat(filepath.Join(r.root, f))
-		return err != nil || measure.Under(f, r.project.Skip)
-	}), nil
+		if f == "" || os.IsNotExist(err) || measure.Under(f, r.project.Skip) { // deleted, but not in Git yet
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, f)
+	}
+	return files, nil
 }
 
 // size measures the functions and files outside tests and generated code.
@@ -115,8 +124,8 @@ func (r *repo) size() (measure.Size, error) {
 	return s, nil
 }
 
-// sources hashes the Go files of each critical package, tests included. The
-// line endings do not count, as they depend on the checkout.
+// sources hashes the Go files of each critical package, tests included, and
+// their testdata, which decides what the tests notice. The line endings do not count, as they depend on the checkout.
 func (r *repo) sources() (map[string]string, error) {
 	out := map[string]string{}
 	for _, pkg := range r.project.Critical {
@@ -137,13 +146,26 @@ func sourceHash(dir string) (string, error) {
 	if len(files) == 0 {
 		return "", fmt.Errorf("no Go files in %s", dir)
 	}
+	err = filepath.WalkDir(filepath.Join(dir, "testdata"), func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			files = append(files, path)
+		}
+		return err
+	})
+	if err != nil && !os.IsNotExist(err) {
+		return "", err
+	}
 	h := sha256.New()
 	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {
 			return "", err
 		}
-		fmt.Fprintf(h, "%s\n%s\n", filepath.Base(f), strings.ReplaceAll(string(data), "\r\n", "\n"))
+		name, err := filepath.Rel(dir, f)
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(h, "%s\n%s\n", filepath.ToSlash(name), strings.ReplaceAll(string(data), "\r\n", "\n"))
 	}
 	return hex.EncodeToString(h.Sum(nil))[:16], nil
 }
@@ -250,7 +272,8 @@ func (r *repo) findings(name, target string, command []string) ([]string, error)
 			lines = append(lines, line)
 		}
 	}
-	if err != nil && len(lines) == 0 {
+	// deadcode ends without an error also when it finds something: with one, its lines are no findings.
+	if err != nil && (len(lines) == 0 || name == "deadcode") {
 		return nil, fmt.Errorf("%s %s: %w\n%s", name, target, err, out)
 	}
 	if err == nil && (name == "vet" || name == "govulncheck") {

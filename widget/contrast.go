@@ -8,7 +8,10 @@ import "github.com/phsc84/safekit/win32"
 // the system colors. Status keeps its meaning through glyphs and words,
 // so the semantic colors are the text color.
 func HighContrast() Palette {
-	c := func(index int32) Color { return Color(win32.SysColor(index)) }
+	return highContrast(func(index int32) Color { return Color(win32.SysColor(index)) })
+}
+
+func highContrast(c func(index int32) Color) Palette {
 	text, back, face := c(win32.COLOR_WINDOWTEXT), c(win32.COLOR_WINDOW), c(win32.COLOR_BTNFACE)
 	highlight, link := c(win32.COLOR_HIGHLIGHT), c(win32.COLOR_HOTLIGHT)
 	return Palette{
@@ -31,6 +34,18 @@ func HighContrast() Palette {
 		Found: highlight, FoundText: c(win32.COLOR_HIGHLIGHTTEXT),
 	}
 }
+
+// onSelection is the color of text on Selection: c, but in high contrast that of
+// Windows for selected text, as c is made for the background of the window.
+func (p Palette) onSelection(c Color) Color {
+	if p.highContrast() {
+		return p.OnAccent
+	}
+	return c
+}
+
+// highContrast reports whether p is a palette of HighContrast.
+func (p Palette) highContrast() bool { return p.Selection == p.Accent }
 
 // CurrentPalette is the palette for the system settings: high contrast
 // when Windows uses it, Light otherwise.

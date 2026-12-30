@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | Status | Living. New on 2026-12-26; replaces `goversioninfo` (RestoreSafe) and `go-winres` (DeskSafe, TidySafe) |
-| Readers | Whoever changes `cmd/winres`, `internal/winres` or the build of one of the three programs |
+| Readers | Whoever changes `cmd/winres`, `internal/winres` or the build of one of the programs |
 
 ## 1. Purpose
 
-The three programs are built the same way: the version is set in one place, and the exe says the same version in its properties as in its window. The tool uses the Go standard library only, so no program depends on a small third-party tool for it.
+The programs are built the same way: the version is set in one place, and the exe says the same version in its properties as in its window. The tool uses the Go standard library only, so no program depends on a small third-party tool for it.
 
 ## 2. Settings
 
@@ -37,7 +37,7 @@ The three programs are built the same way: the version is set in one place, and 
 |---|---|---|
 | Icon group | 1 | the icon, whose images have the IDs 1 and up |
 | Version | 1 | the number as file version; the version of the build as product version |
-| Manifest | 1 | the same for all three programs: `asInvoker`, Windows 10 and 11, DPI awareness per monitor (v2), Common Controls 6, long paths |
+| Manifest | 1 | the same for all programs: `asInvoker`, Windows 10 and 11, DPI awareness per monitor (v2), Common Controls 6, long paths |
 
 A plain `go build` without the object file gives a program without a manifest, whose window can't use Common Controls 6. Use the build scripts of the project.
 

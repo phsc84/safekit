@@ -11,7 +11,7 @@ func TestEditorText(t *testing.T) {
 	field := func(s string) string { return strings.ReplaceAll(s, "\n", "\r\n") }
 	for _, orig := range []string{"", "a", "a\n", "a\nb", "a\r\nb\r\n", "a\r\nb\nc\r\n", "\ufeffa\nÄpfel 😀\n", "a\rb", "\n\n"} {
 		e := newEditorText(orig)
-		if got := e.back(field(e.shown())); got != orig {
+		if got := e.back(field(e.shown)); got != orig {
 			t.Errorf("unchanged %q came back as %q", orig, got)
 		}
 	}
@@ -22,10 +22,39 @@ func TestEditorText(t *testing.T) {
 		{"a\r\nb\r\n", "x\nb", "x\r\nb\r\n"},
 		{"\ufeffa\n", "b\n", "b\n"}, // no BOM
 		{"a\n", "", ""},
+		{"a\rb\r", "a\nc", "a\rc\r"},                      // \r is the line end if there is no other
+		{"a\r\nb\nc\r\n", "x\nb\nc\n", "x\r\nb\r\nc\r\n"}, // the kind most lines have
 	} {
 		if got := newEditorText(c.orig).back(field(c.edited)); got != c.want {
 			t.Errorf("%q edited to %q: %q, want %q", c.orig, c.edited, got, c.want)
 		}
+	}
+}
+
+// What the control cannot hold comes back as it was, whatever is typed around it and also after saving.
+func TestEditorTextHidesWhatTheControlChanges(t *testing.T) {
+	const odd = "\x00|\a|\v|\u2028|\u2029|\ufdd0|\ufdef|\ufff9|\ufffc|\ufffd|\xff|\xfe\n\U0010fffd\U0010fffc\rz\u2028\n"
+	e := newEditorText(odd)
+	if strings.ContainsFunc(e.shown, changes) {
+		t.Fatalf("the control gets %+q", e.shown)
+	}
+	if got := e.back(e.shown); got != odd {
+		t.Errorf("unchanged: %+q", got)
+	}
+	edited := "x" + strings.Replace(e.shown, "|", "+", 3) + "y\n"
+	want := "x" + strings.Replace(odd, "|", "+", 3) + "y\n"
+	if got := e.back(edited); got != want {
+		t.Errorf("edited: %+q, want %+q", got, want)
+	}
+	e = e.savedAs(want, edited)
+	if got := e.back(edited); got != want {
+		t.Errorf("saved: %+q", got)
+	}
+	if got := e.back(edited + "z\n"); got != want+"z\n" {
+		t.Errorf("edited after saving: %+q", got)
+	}
+	if e = newEditorText("\U0010fffd\n"); e.hidden != nil || e.back("\U0010fffda\n") != "\U0010fffda\n" {
+		t.Error("a text without such characters has stand-ins")
 	}
 }
 

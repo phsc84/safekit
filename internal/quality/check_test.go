@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/phsc84/safekit/internal/measure"
 	"github.com/phsc84/safekit/internal/testproject"
@@ -610,5 +611,76 @@ func TestPrepareAFewMutants(t *testing.T) {
 	}
 	if out := testproject.Printed(t); !strings.Contains(out, "a: the tests fail without a mutant: TestBad: ") || !strings.Contains(out, "always") {
 		t.Errorf("printed %q", out)
+	}
+}
+
+// A file counts whatever its name is; one that is deleted, but still in Git,
+// does not.
+func TestEveryFileCounts(t *testing.T) {
+	small(t, map[string]string{"a/two words.go": "package a\n", "a/grün.go": "package a\n", "a/gone.go": "package a\n"})
+	testproject.Commit(t)
+	if err := os.Remove("a/gone.go"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := r.goFiles()
+	if err != nil || !slices.Contains(files, "a/two words.go") || !slices.Contains(files, "a/grün.go") || slices.Contains(files, "a/gone.go") {
+		t.Errorf("got %q, %v", files, err)
+	}
+}
+
+// What deadcode says when it fails is no list of functions: as the list of one
+// system, it would hide what the others have found.
+func TestDeadcodeThatFails(t *testing.T) {
+	small(t, map[string]string{"say/deadcode": "deadcode: no main packages\n"})
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fails := []string{"go", "run", "./gone"}
+	if got, err := r.findings("deadcode", "", fails); err == nil {
+		t.Errorf("no error, but %q", got)
+	}
+	if got, err := r.findings("vet", "", fails); err != nil || len(got) == 0 {
+		t.Errorf("vet: %q, %v", got, err)
+	}
+}
+
+// A mutant whose test program does not start has not been noticed by a test:
+// the package has no result.
+func TestMutantThatCannotBeTried(t *testing.T) {
+	r := project(t, "package a\n\nfunc F(a int) bool { return a > 1 }\n", `package a
+
+import (
+	"os"
+	"testing"
+)
+
+func TestF(t *testing.T) {
+	F(1)
+	if err := os.Rename(os.Getenv("PROGRAM"), os.Getenv("PROGRAM")+".away"); err != nil {
+		t.Error(err)
+	}
+}
+`)
+	dir := t.TempDir()
+	p, err := r.build("a", nil, dir, 60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(dir, testBinary)
+	t.Setenv("PROGRAM", program)
+	m := trial{program: program}.all(p, 1)
+	if !strings.Contains(m.Error, errNotRun.Error()) || m.Killed != 0 {
+		t.Errorf("got %+v", m)
+	}
+	if err := os.WriteFile(program, []byte("no program"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (trial{program: program}).once([]string{"TestF"}, 1, "", time.Second); !errors.Is(err, errNotRun) {
+		t.Errorf("a file that is no program: %v", err)
 	}
 }

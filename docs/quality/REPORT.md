@@ -22,7 +22,7 @@ Written by `go tool quality` from the files beside it; do not edit it. [SPEC-qua
 | 2 | Critical packages with 90 % coverage | all | 7 of 7 | met |
 | 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 83.7 % | met |
 | 3 | Failures with a test, for each operation that changes files | all | no such operation, with a reason | met |
-| 3 | Serious defects in the last full review | 0 | no full review yet | **open** |
+| 3 | Serious defects in the last full review | 0 | 5 (2026-12-30) | **open** |
 | 4 | Full reviews in a row without a serious defect | 2 | 0 | **open** |
 | 4 | Manual checklist passed | yes | no | **open** |
 | 4 | Days of real use without a serious defect | 90 | not in use | **open** |
@@ -55,6 +55,7 @@ No operation changes files of the user: the toolkit reads, writes and deletes no
 
 | Date | Review | Serious defects | Items |
 |---|---|---|---|
+| 2026-12-30 | first full review, all code and documents | 5 | text editor changed characters; secret stayed on a busy clipboard; files with odd names not measured; failed deadcode hid findings; mutants that did not start counted as noticed |
 
 ## Mutants no test noticed
 

@@ -167,7 +167,7 @@ func (d TaskDialog) Show(owner HWND) (button, radio int32, err error) {
 		if s == "" {
 			return 0
 		}
-		u, _ := windows.UTF16FromString(s)
+		u := utf16Of(s)
 		keep = append(keep, u)
 		return uint64(uintptr(unsafe.Pointer(&u[0])))
 	}

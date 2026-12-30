@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/phsc84/safekit/internal/measure"
+	"github.com/phsc84/safekit/internal/testproject"
 )
 
 // project writes a small module with one package.
@@ -128,6 +129,14 @@ func TestSourceHashIgnoresLineEndings(t *testing.T) {
 	y, err2 := sourceHash(b)
 	if x != y || err1 != nil || err2 != nil {
 		t.Errorf("%s %v, %s %v", x, err1, y, err2)
+	}
+	// What the tests compare with is part of the state.
+	testproject.Write(t, a, map[string]string{"testdata/sub/want.txt": "1\n"})
+	testproject.Write(t, b, map[string]string{"testdata/sub/want.txt": "2\n"})
+	x2, err1 := sourceHash(a)
+	y2, err2 := sourceHash(b)
+	if x2 == x || x2 == y2 || err1 != nil || err2 != nil {
+		t.Errorf("with testdata: %s %v, %s %v", x2, err1, y2, err2)
 	}
 	if _, err := sourceHash(t.TempDir()); err == nil {
 		t.Error("a folder without Go files has a hash")

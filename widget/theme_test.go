@@ -75,6 +75,35 @@ func TestMarksContrast(t *testing.T) {
 	}
 }
 
+// The colors of the four themes of Windows 11, as in their files.
+func TestHighContrastCanBeRead(t *testing.T) {
+	for name, theme := range map[string]map[int32]Color{
+		"Aquatic": {win32.COLOR_BTNFACE: RGB(32, 32, 32), win32.COLOR_BTNTEXT: RGB(255, 255, 255), win32.COLOR_HIGHLIGHT: RGB(142, 227, 240),
+			win32.COLOR_HIGHLIGHTTEXT: RGB(38, 59, 80), win32.COLOR_HOTLIGHT: RGB(117, 233, 252), win32.COLOR_WINDOW: RGB(32, 32, 32), win32.COLOR_WINDOWTEXT: RGB(255, 255, 255)},
+		"Desert": {win32.COLOR_BTNFACE: RGB(255, 250, 239), win32.COLOR_BTNTEXT: RGB(32, 32, 32), win32.COLOR_HIGHLIGHT: RGB(144, 57, 9),
+			win32.COLOR_HIGHLIGHTTEXT: RGB(255, 245, 227), win32.COLOR_HOTLIGHT: RGB(28, 94, 117), win32.COLOR_WINDOW: RGB(255, 250, 239), win32.COLOR_WINDOWTEXT: RGB(61, 61, 61)},
+		"Dusk": {win32.COLOR_BTNFACE: RGB(45, 50, 54), win32.COLOR_BTNTEXT: RGB(182, 246, 240), win32.COLOR_HIGHLIGHT: RGB(161, 191, 222),
+			win32.COLOR_HIGHLIGHTTEXT: RGB(33, 45, 59), win32.COLOR_HOTLIGHT: RGB(112, 235, 222), win32.COLOR_WINDOW: RGB(45, 50, 54), win32.COLOR_WINDOWTEXT: RGB(255, 255, 255)},
+		"Night sky": {win32.COLOR_BTNFACE: RGB(0, 0, 0), win32.COLOR_BTNTEXT: RGB(255, 238, 50), win32.COLOR_HIGHLIGHT: RGB(214, 180, 253),
+			win32.COLOR_HIGHLIGHTTEXT: RGB(43, 43, 43), win32.COLOR_HOTLIGHT: RGB(128, 128, 255), win32.COLOR_WINDOW: RGB(0, 0, 0), win32.COLOR_WINDOWTEXT: RGB(255, 255, 255)},
+	} {
+		p := highContrast(func(i int32) Color { return theme[i] })
+		for what, c := range map[string][2]Color{
+			"text": {p.Text, p.Surface}, "text of the sidebar": {p.Text, p.SurfaceAlt}, "link": {p.AccentText, p.Surface},
+			"primary button": {p.OnAccent, p.Accent},
+			"checked button": {p.onSelection(p.Text), p.Selection}, "current step": {p.onSelection(p.AccentText), p.Selection},
+			"badge": {p.Full, p.FullBack}, "found": {p.FoundText, p.Found},
+		} {
+			if r := contrast(c[0], c[1]); r < 4.5 {
+				t.Errorf("%s: %s has a contrast of %.2f", name, what, r)
+			}
+		}
+	}
+	if Light.onSelection(Light.Text) != Light.Text {
+		t.Error("the light palette has a color of its own for selected text")
+	}
+}
+
 func TestHighContrastUsesTheSystemColors(t *testing.T) {
 	p := HighContrast()
 	if p.Text != Color(win32.SysColor(win32.COLOR_WINDOWTEXT)) || p.Surface != Color(win32.SysColor(win32.COLOR_WINDOW)) || p.OnAccent != Color(win32.SysColor(win32.COLOR_HIGHLIGHTTEXT)) {

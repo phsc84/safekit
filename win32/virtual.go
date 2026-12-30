@@ -39,7 +39,7 @@ func (d *NMLVDispInfo) SetText(text string) {
 	n := 0
 	for _, r := range text {
 		if r == 0 {
-			break
+			r = '␀'
 		}
 		size := 1
 		if r > 0xFFFF {

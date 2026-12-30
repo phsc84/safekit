@@ -39,7 +39,8 @@ type EditorOptions struct {
 
 // TextEditor edits a plain text, e.g. a YAML file: the text with line numbers and the colors of its language,
 // a field Find with buttons and the number of places, and the line and column. It
-// reads and writes no file. Text that was not changed comes back byte for byte. The program passes it the
+// reads and writes no file. Text that was not changed comes back byte for byte; in a changed one, characters that the
+// control cannot hold are shown as a box and come back as they were. The program passes it the
 // keys (Key) before the dialog manager sees them, and gives it its place (Place).
 type TextEditor struct {
 	t     *Theme
@@ -140,7 +141,7 @@ func (e *TextEditor) Recolor(back Color) {
 func (e *TextEditor) SetText(text string) {
 	e.src = newEditorText(text)
 	e.setting = true
-	win32.SetTextEditText(e.field, e.src.shown())
+	win32.SetTextEditText(e.field, e.src.shown)
 	e.setting = false
 	e.src.held = e.shown()
 	e.view.first = strings.Split(e.src.held, "\n")
@@ -153,7 +154,7 @@ func (e *TextEditor) SetText(text string) {
 // Saved says that the program has saved text, which Text returned and the user has not changed since. From now on
 // Changed compares with it. What was done before can still be undone.
 func (e *TextEditor) Saved(text string) {
-	e.src = editorText{orig: text, held: e.shown()}
+	e.src = e.src.savedAs(text, e.shown())
 	e.view.saved = strings.Split(e.src.held, "\n")
 	e.view.changed()
 	e.showState()

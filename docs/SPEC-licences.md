@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Living. New on 2026-12-26; replaces the copies of `tools/licences` in RestoreSafe, TidySafe and DeskSafe |
-| Readers | Whoever changes `cmd/licences`, `internal/licences` or the build of one of the three programs |
+| Readers | Whoever changes `cmd/licences`, `internal/licences` or the build of one of the programs |
 
 ## 1. Purpose
 

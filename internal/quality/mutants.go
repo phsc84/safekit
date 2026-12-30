@@ -259,7 +259,7 @@ func (t trial) all(p *plan, jobs int) *measure.Mutation {
 		m.Error = "the tests fail without a mutant: " + err.Error()
 		return m
 	}
-	survived := make([]string, len(p.Mutants))
+	survived, errs := make([]string, len(p.Mutants)), make([]error, len(p.Mutants))
 	each(len(p.Mutants), jobs, func(i int) {
 		mutant := p.Mutants[i]
 		var names []string
@@ -274,8 +274,14 @@ func (t trial) all(p *plan, jobs int) *measure.Mutation {
 			survived[i] = mutant.String() + " (no test gets there)"
 		} else if _, err := t.once(names, mutant.ID, "", limit); err == nil {
 			survived[i] = mutant.String()
+		} else if errors.Is(err, errNotRun) {
+			errs[i] = fmt.Errorf("%s: %w", mutant.String(), err)
 		}
 	})
+	if err := errors.Join(errs...); err != nil {
+		m.Error = "not every mutant could be tried: " + err.Error()
+		return m
+	}
 	if err := t.unchanged(tests, jobs); err != nil {
 		m.Error = "the tests fail without a mutant afterwards: " + err.Error()
 		return m
@@ -360,12 +366,16 @@ func each(n, jobs int, f func(int)) {
 	wg.Wait()
 }
 
+// errNotRun says that a test program did not run: that is no test that has
+// noticed something.
+var errNotRun = errors.New("the test program did not run")
+
 // once runs the tests named with one mutant, 0 for none, and with a temporary
 // folder of their own.
 func (t trial) once(names []string, mutant int, hits string, limit time.Duration) (time.Duration, error) {
 	tmp, err := os.MkdirTemp("", "q")
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("%w: %w", errNotRun, err)
 	}
 	defer os.RemoveAll(tmp) // what a mutant still holds open stays in the sandbox
 	ctx, cancel := context.WithTimeout(context.Background(), limit+5*time.Second)
@@ -373,7 +383,7 @@ func (t trial) once(names []string, mutant int, hits string, limit time.Duration
 	// A name of its own: some tests look for other processes of their program.
 	program := filepath.Join(filepath.Dir(t.program), filepath.Base(tmp)+".exe")
 	if err := os.Link(t.program, program); err != nil {
-		return 0, err
+		return 0, fmt.Errorf("%w: %w", errNotRun, err)
 	}
 	defer os.Remove(program)
 	cmd := exec.CommandContext(ctx, program, "-test.run=^("+strings.Join(names, "|")+")$", "-test.failfast", "-test.count=1", "-test.timeout="+limit.String())
@@ -394,6 +404,9 @@ func (t trial) once(names []string, mutant int, hits string, limit time.Duration
 	start := time.Now()
 	err = cmd.Run()
 	took := time.Since(start)
+	if exit := (*exec.ExitError)(nil); err != nil && ctx.Err() == nil && !errors.As(err, &exit) && !errors.Is(err, exec.ErrWaitDelay) {
+		return 0, fmt.Errorf("%w: %w", errNotRun, err)
+	}
 	if err != nil && log != nil {
 		data, _ := os.ReadFile(log.Name())
 		err = fmt.Errorf("%w%s: %s", err, late(ctx), failure(string(data)))

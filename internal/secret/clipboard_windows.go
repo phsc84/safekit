@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -77,20 +78,44 @@ func Sequence() uint32 {
 
 // ClearCopy empties the clipboard if it still holds what Copy
 // put on it at sequence number seq; something copied since is left alone.
-// It reports whether it emptied it.
-func ClearCopy(owner windows.HWND, seq uint32) bool {
-	if seq == 0 {
-		return false
+// With an error, the secret is still there: the program has to tell the user.
+func ClearCopy(owner windows.HWND, seq uint32) error {
+	if seq == 0 || Sequence() != seq {
+		return nil
 	}
-	if r, _, _ := procOpenClipboard.Call(uintptr(owner)); r == 0 {
-		return false
+	if err := open(owner); err != nil {
+		return err
 	}
 	defer procCloseClipboard.Call()
 	if Sequence() != seq { // while it is open, nobody else can change it
-		return false
+		return nil
 	}
-	r, _, _ := procEmptyClipboard.Call()
-	return r != 0
+	if r, _, err := procEmptyClipboard.Call(); r == 0 {
+		return lastErr("EmptyClipboard", err)
+	}
+	return nil
+}
+
+// Another program that has the clipboard open, such as a clipboard monitor,
+// mostly closes it after a moment.
+const (
+	openTries = 20
+	openPause = 50 * time.Millisecond
+)
+
+// open opens the clipboard. While another program has it open, it tries again
+// for a second.
+func open(owner windows.HWND) error {
+	for try := 1; ; try++ {
+		r, _, err := procOpenClipboard.Call(uintptr(owner))
+		if r != 0 {
+			return nil
+		}
+		if try == openTries {
+			return lastErr("OpenClipboard", err)
+		}
+		time.Sleep(openPause)
+	}
 }
 
 // Clipboard formats that mark a secret; their value is a DWORD 0.
@@ -99,8 +124,8 @@ var markFormats = []string{"ExcludeClipboardContentFromMonitorProcessing", "CanI
 // copyUTF16 puts the NUL-terminated text u on the clipboard. After an error
 // the clipboard is empty, or as it was if it could not be opened.
 func copyUTF16(owner windows.HWND, u []uint16, secret bool) (err error) {
-	if r, _, err := procOpenClipboard.Call(uintptr(owner)); r == 0 {
-		return lastErr("OpenClipboard", err)
+	if err := open(owner); err != nil {
+		return err
 	}
 	defer procCloseClipboard.Call()
 	procEmptyClipboard.Call()
