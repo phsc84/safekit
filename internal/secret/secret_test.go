@@ -46,8 +46,16 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// ownStation: only an administrator may name a station. Without a name, all
+// tests that run at the same time get the same one, and so one clipboard; that
+// matters only for mutation testing, which runs as administrator.
 func ownStation() error {
-	station, _, err := procCreateWindowStation.Call(0, 0, allAccess, 0)
+	name := utf16Ptr(fmt.Sprintf("secret-%d", os.Getpid()))
+	station, _, _ := procCreateWindowStation.Call(uintptr(unsafe.Pointer(name)), 0, allAccess, 0)
+	var err error
+	if station == 0 {
+		station, _, err = procCreateWindowStation.Call(0, 0, allAccess, 0)
+	}
 	if station == 0 {
 		return lastErr("CreateWindowStation", err)
 	}
