@@ -130,6 +130,8 @@ safekit is a library and a set of tools, not a program with files of a user. So 
 - **Checks before a merge:** the CI job `static` runs `guard` as its last step ([SPEC-ci.md](SPEC-ci.md)). The coverage floors keep a package from getting worse; the 90 % here are the goal.
 - **Exceptions** are in `project.json`, with their reasons.
 
+The report always names level 3 as the goal, because the tool has that text built in. The goal of safekit is the one in the table at the top.
+
 Open for level 3 and 4:
 
 - **Operations:** safekit changes no files of a user (TK-2 in [SPEC-toolkit.md](SPEC-toolkit.md)). The tool can't express that yet and counts the condition as not met. `evidence.json` is to accept "none", with a reason.
