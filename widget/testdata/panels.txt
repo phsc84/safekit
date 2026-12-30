@@ -1,0 +1,88 @@
+# panel
+fill 0,0 200×100 SurfaceAlt
+# card
+fill 0,0 200×100 Error
+round 0,0–198,98 corner 24 SurfaceAlt, line Lines
+# icon
+fill 0,0 80×60 WarningBack
+clip to 0,0–80,60
+text 28,5 "A" 42/400 Success
+# icon on a circle
+fill 0,0 80×60 WarningBack
+round 0,0–59,59 corner 60 SuccessBack, line SuccessBack
+clip to 0,0–60,60
+text 18,5 "A" 42/400 Success
+# icon
+fill 0,0 80×60 WarningBack
+clip to 0,0–80,60
+text 31,12 "B" 30/600 Success
+# icon on a circle
+fill 0,0 80×60 WarningBack
+round 0,0–59,59 corner 60 SuccessBack, line SuccessBack
+clip to 0,0–60,60
+text 21,12 "B" 30/600 Success
+# icon
+fill 0,0 80×60 WarningBack
+clip to 0,0–80,60
+text 33,16 "A" 24/400 Success
+# icon on a circle
+fill 0,0 80×60 WarningBack
+round 0,0–59,59 corner 60 SuccessBack, line SuccessBack
+clip to 0,0–60,60
+text 23,16 "A" 24/400 Success
+# icon
+fill 0,0 80×60 WarningBack
+clip to 0,0–80,60
+text 34,18 "B" 20/400 Success
+# icon on a circle
+fill 0,0 80×60 WarningBack
+round 0,0–59,59 corner 60 SuccessBack, line SuccessBack
+clip to 0,0–60,60
+text 24,18 "B" 20/400 Success
+# bar
+fill 0,0 200×12 Surface
+round 0,0–198,10 corner 12 SurfaceAlt, line SurfaceAlt
+clip 0,0–199,11
+fill 0,0 50×12 BarBackups
+fill 50,0 1×12 Warning
+fill 51,0 100×12 BarOther
+clip nothing
+# splitter
+fill 0,0 201×12 Surface
+fill 70,5 60×2 Lines
+# text instead of a picture
+fill 0,0 150×120 SurfaceAlt
+fill 0,0 150×1 Lines
+fill 0,119 150×1 Lines
+fill 0,0 1×120 Lines
+fill 149,0 1×120 Lines
+clip to 6,25–144,114
+text 14,25 "There is no" 20/400 TextSecondary
+text 20,48 "preview of" 20/400 TextSecondary
+text 25,71 "this file" 20/400 TextSecondary
+# picture
+fill 0,0 150×120 SurfaceAlt
+fill 0,0 150×1 Lines
+fill 0,119 150×1 Lines
+fill 0,0 1×120 Lines
+fill 149,0 1×120 Lines
+picture 6,25 138×69 from 0,0 40×20
+# turned picture
+fill 0,0 150×120 SurfaceAlt
+fill 0,0 150×1 Lines
+fill 0,119 150×1 Lines
+fill 0,0 1×120 Lines
+fill 149,0 1×120 Lines
+picture 48,6 54×108 from 0,0 20×40
+# badge in a cell
+round 19,28–76,53 corner 12 FullBack, line FullBack
+clip to 19,28–77,54
+text 30,31 "FULL" 17/400 Full
+# path in a cell
+clip to 10,20–210,62
+text 10,29 "C:\\a\\" 20/400 TextSecondary
+clip to 65,20–210,62
+text 65,29 "b" 20/400 Text
+# name in a cell
+clip to 10,20–210,62
+text 10,29 "b" 20/400 Text

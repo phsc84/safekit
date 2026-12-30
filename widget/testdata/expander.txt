@@ -1,0 +1,95 @@
+# closed
+fill 0,0 138×36 Surface
+clip to 3,0–138,36
+text 3,6 "Details" 20/600 Text
+clip to 99,0–129,36
+text 107,4 "\ue70d" 24/400 Text
+# open
+fill 0,0 300×36 Surface
+clip to 3,0–300,36
+text 3,6 "Details" 20/600 Text
+clip to 99,0–129,36
+text 107,4 "\ue70e" 24/400 Text
+# too narrow
+fill 0,0 60×36 Surface
+clip to 3,0–60,36
+text 3,6 "D..." 20/600 Text
+clip to 99,0–60,36
+text 73,4 "\ue70e" 24/400 Text
+# under the mouse
+fill 0,0 300×36 Surface
+clip to 3,0–300,36
+text 3,6 "Details" 20/600 AccentText
+clip to 99,0–129,36
+text 107,4 "\ue70e" 24/400 AccentText
+# focus after a click
+fill 0,0 300×36 Surface
+clip to 3,0–300,36
+text 3,6 "Details" 20/600 Text
+clip to 99,0–129,36
+text 107,4 "\ue70e" 24/400 Text
+# focus after a key
+fill 0,0 300×36 Surface
+round 0,0–298,34 corner 12 Surface, line Text
+clip to 3,0–300,36
+text 3,6 "Details" 20/600 Text
+clip to 99,0–129,36
+text 107,4 "\ue70d" 24/400 Text
+# focus gone
+fill 0,0 300×36 Surface
+clip to 3,0–300,36
+text 3,6 "Details" 20/600 Text
+clip to 99,0–129,36
+text 107,4 "\ue70d" 24/400 Text
+# focus after Tab
+fill 0,0 300×36 Surface
+round 0,0–298,34 corner 12 Surface, line Text
+clip to 3,0–300,36
+text 3,6 "Details" 20/600 Text
+clip to 99,0–129,36
+text 107,4 "\ue70e" 24/400 Text
+# without the icon font
+fill 0,0 300×36 Surface
+round 0,0–298,34 corner 12 Surface, line Text
+clip to 3,0–300,36
+text 3,6 "Details" 20/600 Text
+clip to 99,0–129,36
+text 108,6 "^" 20/400 Text
+# trail
+fill 0,0 600×36 Surface
+clip to 0,0–13,36
+text 0,4 "C" 24/400 Success
+clip to 19,0–79,36
+text 19,7 "Unlock" 18/400 Text
+clip to 91,0–101,36
+text 91,7 "\u203a" 18/400 TextSecondary
+round 113,0–220,34 corner 12 Selection, line Selection
+clip to 125,0–209,36
+text 125,6 "Back up" 20/600 AccentText
+clip to 233,0–243,36
+text 233,7 "\u203a" 18/400 TextSecondary
+clip to 255,0–335,36
+text 255,7 "Clean up" 18/400 TextSecondary
+clip to 347,0–357,36
+text 347,7 "\u203a" 18/400 TextSecondary
+clip to 369,0–399,36
+text 369,7 "End" 18/400 TextSecondary
+# trail
+fill 0,0 600×36 Surface
+clip to 0,0–20,36
+text 0,7 "ok" 18/400 Success
+clip to 26,0–86,36
+text 26,7 "Unlock" 18/400 Text
+clip to 98,0–108,36
+text 98,7 "\u203a" 18/400 TextSecondary
+round 120,0–227,34 corner 12 Selection, line Selection
+clip to 132,0–216,36
+text 132,6 "Back up" 20/600 AccentText
+clip to 240,0–250,36
+text 240,7 "\u203a" 18/400 TextSecondary
+clip to 262,0–342,36
+text 262,7 "Clean up" 18/400 TextSecondary
+clip to 354,0–364,36
+text 354,7 "\u203a" 18/400 TextSecondary
+clip to 376,0–406,36
+text 376,7 "End" 18/400 TextSecondary
