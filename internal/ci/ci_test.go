@@ -1,6 +1,7 @@
 package ci
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,48 +11,18 @@ import (
 
 	"github.com/phsc84/safekit/internal/check"
 	"github.com/phsc84/safekit/internal/measure"
+	"github.com/phsc84/safekit/internal/testproject"
 )
 
 // project writes a module with these files and makes it the current folder.
 func project(t *testing.T, files map[string]string) string {
 	t.Helper()
-	root := t.TempDir()
 	all := map[string]string{
-		"go.mod":                    "module ex.org/m\n\ngo 1.27\n",
 		"docs/quality/project.json": `{"targets": ["windows/amd64"], "support": ["internal/testutil"], "critical": ["a"]}`,
 		"scripts/ci/ci.json":        `{"out": "sandbox/ci", "fuzztime": "30s"}`,
 	}
-	for name, text := range files {
-		all[name] = text
-	}
-	for name, text := range all {
-		path := filepath.Join(root, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Chdir(root)
-	quiet(t)
-	return root
-}
-
-// quiet hides what the runner prints. go test would take the coverage of the
-// small module for that of this package.
-func quiet(t *testing.T) {
-	t.Helper()
-	null, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stdout := os.Stdout
-	os.Stdout = null
-	t.Cleanup(func() {
-		os.Stdout = stdout
-		null.Close()
-	})
+	maps.Copy(all, files)
+	return testproject.New(t, all)
 }
 
 func TestConfigRefusesWhatItCannotUse(t *testing.T) {

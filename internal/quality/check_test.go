@@ -1,0 +1,423 @@
+package quality
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/phsc84/safekit/internal/measure"
+	"github.com/phsc84/safekit/internal/testproject"
+)
+
+const projectJSON = `{"gate": "CI", "targets": ["` + testproject.System + `"], ` + testproject.ToolSettings + `,
+	"skip": ["tools"], "support": [], "critical": ["a"], "exceptions": []}`
+
+// small writes a project with one package and everything check needs.
+func small(t *testing.T, more map[string]string) string {
+	t.Helper()
+	files := testproject.Tools()
+	for name, text := range map[string]string{
+		"a/a.go":                     "package a\n\nfunc A(n int) bool { return n > 1 }\n\nfunc B() int { return 2 }\n",
+		"a/a_test.go":                "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tif A(1) || !A(2) {\n\t\tt.Error(\"wrong\")\n\t}\n}\n",
+		"docs/quality/project.json":  projectJSON,
+		"docs/quality/evidence.json": `{"operations": [{"name": "save", "tests": {"crash": "a TestA", "cancel": "a TestGone"}}]}`,
+	} {
+		files[name] = text
+	}
+	for name, text := range more {
+		files[name] = text
+	}
+	return testproject.New(t, files)
+}
+
+func results(t *testing.T) measure.Results {
+	t.Helper()
+	var r measure.Results
+	if err := measure.ReadJSON(filepath.Join("docs", "quality", "results.json"), &r); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// A complete measurement: what the tools say, the coverage of the tests and of
+// another profile, the commit, and the tests that evidence.json names.
+func TestCheck(t *testing.T) {
+	root := small(t, map[string]string{
+		"gui.cover": "mode: set\nex.org/m/a/a.go:5.16,5.26 1 1\n",
+		// Found by the real tools: gofmt, vet. By the others: what say/ holds.
+		"b/b.go":          "package b\n\nvar x int\n\nfunc F()  { x = x }\n",
+		"say/staticcheck": "b/b.go:5:1: bad (SA1)\n",
+		"say/govulncheck": "Scanning\nVulnerability #1: GO-1\nMore about it\n",
+		"say/deadcode":    "b/b.go:5:6: unreachable func: F\n",
+	})
+	testproject.Commit(t)
+	if err := Run([]string{"check", "-profile", "gui=gui.cover"}); err != nil {
+		t.Fatal(err)
+	}
+	r := results(t)
+	want := map[string]string{"gofmt": "b.go", "staticcheck": "SA1", "govulncheck": "Vulnerability #1: GO-1", "deadcode": "b/b.go F"}
+	for name, text := range want {
+		if found := r.Checks[name]; len(found) != 1 || !strings.Contains(found[0], text) {
+			t.Errorf("%s: %q, want %q", name, found, text)
+		}
+	}
+	if !slices.ContainsFunc(r.Checks["vet"], func(s string) bool { return strings.Contains(s, "self-assignment") }) {
+		t.Errorf("vet: %q", r.Checks["vet"])
+	}
+	if len(r.Checks["tests"]) != 0 || r.Coverage["a"].Percent() != 100 || !slices.Equal(r.Profiles, []string{"gui"}) {
+		t.Errorf("tests %q, coverage %v, profiles %q", r.Checks["tests"], r.Coverage, r.Profiles)
+	}
+	if !slices.Equal(r.Tests, []string{"a TestA"}) {
+		t.Errorf("tests that evidence.json names and that exist: %q", r.Tests)
+	}
+	if len(r.Commit) != 7 || r.Date == "" || r.Sources["a"] == "" || r.Size.Files != 2 {
+		t.Errorf("commit %q, date %q, sources %v, size %+v", r.Commit, r.Date, r.Sources, r.Size)
+	}
+	report, err := os.ReadFile(filepath.Join(root, "docs", "quality", "REPORT.md"))
+	if err != nil || !strings.HasPrefix(string(report), "# m: quality report") || !strings.Contains(string(report), "**Level 0") {
+		t.Errorf("report: %v\n%.300s", err, report)
+	}
+}
+
+// Clean tools have no findings, whatever they print about downloads; a test
+// that fails is one, and a changed file is named with the commit.
+func TestCheckWithAFailingTest(t *testing.T) {
+	small(t, nil)
+	testproject.Commit(t)
+	testproject.Write(t, ".", map[string]string{"a/b_test.go": "package a\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { t.Error(\"no\") }\n"})
+	if err := Run([]string{"check"}); err != nil {
+		t.Fatal(err)
+	}
+	r := results(t)
+	for _, name := range []string{"gofmt", "vet", "staticcheck", "govulncheck", "deadcode"} {
+		if found, ok := r.Checks[name]; !ok || len(found) != 0 {
+			t.Errorf("%s: %q, %v", name, found, ok)
+		}
+	}
+	if !slices.ContainsFunc(r.Checks["tests"], func(s string) bool { return strings.HasPrefix(s, "--- FAIL: TestB") }) {
+		t.Errorf("tests: %q", r.Checks["tests"])
+	}
+	if !strings.HasSuffix(r.Commit, " with changes") {
+		t.Errorf("commit %q", r.Commit)
+	}
+}
+
+// A measurement that can't be complete is an error and leaves no results.
+func TestCheckStopsWhenItCannotMeasure(t *testing.T) {
+	for name, c := range map[string]struct {
+		files map[string]string
+		args  []string
+		want  string
+	}{
+		"code does not parse":  {files: map[string]string{"a/a.go": "package a\n\nfunc {\n"}, want: "a.go:3"},
+		"critical is missing":  {files: map[string]string{"docs/quality/project.json": strings.Replace(projectJSON, `["a"]`, `["gone"]`, 1)}, want: "no Go files"},
+		"tool without version": {files: map[string]string{"docs/quality/project.json": strings.Replace(projectJSON, `"staticcheck": "go tool"`, `"staticcheck": "ex.org/x"`, 1)}, want: "no version"},
+		"profile without name": {args: []string{"-profile", "gone"}, want: "NAME=FILE"},
+		"argument":             {args: []string{"x"}, want: "unexpected argument"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			small(t, c.files)
+			testproject.Commit(t)
+			if err := Run(append([]string{"check"}, c.args...)); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("got %v, want %q", err, c.want)
+			}
+			if _, err := os.Stat("docs/quality/results.json"); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("results were written: %v", err)
+			}
+		})
+	}
+}
+
+func TestCoverageProfileThatCannotBeRead(t *testing.T) {
+	small(t, nil)
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.results.Checks = map[string][]string{}
+	for _, file := range []string{"gone", "go.mod"} {
+		if err := r.coverage(map[string]string{"gui": file}); err == nil || !strings.Contains(err.Error(), file) {
+			t.Errorf("%s: %v", file, err)
+		}
+	}
+}
+
+func TestCheckNeedsGit(t *testing.T) {
+	small(t, nil)
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(must(os.Getwd())))
+	if err := Run([]string{"check"}); err == nil || !strings.Contains(err.Error(), "git") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func must(s string, err error) string {
+	if err != nil {
+		panic(err)
+	}
+	return s
+}
+
+// guard fails for what is new above a limit or grew, not for what was there.
+func TestGuard(t *testing.T) {
+	long := func(n int) map[string]string {
+		return map[string]string{"a/long.go": "package a\n\nfunc Long() {\n" + strings.Repeat("\tB()\n", n) + "}\n"}
+	}
+	small(t, nil)
+	testproject.Commit(t)
+	if err := Run([]string{"guard"}); err != nil {
+		t.Errorf("nothing is above a limit: %v", err)
+	}
+	testproject.Write(t, ".", long(120))
+	if err := Run([]string{"guard"}); err == nil || !strings.Contains(err.Error(), "1 places") {
+		t.Errorf("a long function is new: %v", err)
+	}
+	if err := measure.WriteJSON("docs/quality/results.json", measure.Results{Size: measure.Size{Over: []measure.Over{
+		{Name: "a/long.go Long", Measure: measure.Lines, Value: 122}}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run([]string{"guard"}); err != nil {
+		t.Errorf("the function was there and did not grow: %v", err)
+	}
+	testproject.Write(t, ".", long(121))
+	if err := Run([]string{"guard"}); err == nil {
+		t.Error("the function grew")
+	}
+	if err := Run([]string{"guard", "x"}); err == nil || !strings.Contains(err.Error(), "no arguments") {
+		t.Errorf("an argument: %v", err)
+	}
+	// Generated code has no limits, and a file that is gone is not read.
+	testproject.Write(t, ".", map[string]string{"a/long.go": "// Code generated by x. DO NOT EDIT.\n\n" + long(200)["a/long.go"]})
+	if err := os.Remove("a/a_test.go"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run([]string{"guard"}); err != nil {
+		t.Errorf("generated code: %v", err)
+	}
+}
+
+func TestCallsThatCannotWork(t *testing.T) {
+	small(t, nil)
+	for _, args := range [][]string{nil, {"other"}} {
+		if err := Run(args); ExitCode(err) != 2 {
+			t.Errorf("%v: %v, exit code %d", args, err, ExitCode(err))
+		}
+	}
+	if ExitCode(errors.New("x")) != 1 {
+		t.Error("a command that failed is no wrong call")
+	}
+	commands := []string{"check", "guard", "report"}
+	for name, text := range map[string]string{
+		"evidence.json": `{"x": 1}`,
+		"results.json":  `{`,
+		"project.json":  `{"critical": []}`,
+	} {
+		path := filepath.Join("docs", "quality", name)
+		before, readErr := os.ReadFile(path)
+		testproject.Write(t, ".", map[string]string{"docs/quality/" + name: text})
+		for _, command := range commands {
+			if err := Run([]string{command}); err == nil {
+				t.Errorf("%s with a broken %s", command, name)
+			}
+		}
+		if readErr != nil {
+			os.Remove(path)
+		} else {
+			testproject.Write(t, ".", map[string]string{"docs/quality/" + name: string(before)})
+		}
+	}
+	if err := os.Remove("docs/quality/project.json"); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"guard"}, {"prepare", "-out", t.TempDir()}} {
+		if err := Run(args); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%v without project.json: %v", args, err)
+		}
+	}
+	t.Chdir(t.TempDir())
+	if err := Run([]string{"guard"}); err == nil {
+		t.Error("outside a module")
+	}
+}
+
+// A tool with a version is taken from the folder of its version, and only
+// installed when it is not there.
+func TestTool(t *testing.T) {
+	small(t, nil)
+	cache := t.TempDir()
+	goCache := must(output("", nil, "go", "env", "GOCACHE"))
+	t.Setenv("GOCACHE", strings.TrimSpace(goCache))
+	t.Setenv("GOPROXY", "off")
+	t.Setenv("LocalAppData", cache)
+	t.Setenv("XDG_CACHE_HOME", cache)
+	if runtime.GOOS == "darwin" {
+		t.Skip("the cache folder of a Mac can't be set")
+	}
+	if _, err := Tool(".", "lint", "ex.org/none/lint@v1.0.0"); err == nil || !strings.Contains(err.Error(), "go install") {
+		t.Errorf("a tool that can't be installed: %v", err)
+	}
+	exe := filepath.Join(cache, "quality-tools", "lint-1.0.0", "lint")
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	if _, err := output("", nil, "go", "build", "-o", exe, "ex.org/tools/deadcode"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Tool(".", "lint", "ex.org/none/lint@v1.0.0"); err != nil || len(got) != 1 || !strings.EqualFold(got[0], exe) {
+		t.Errorf("got %q, %v; want %s", got, err, exe)
+	}
+	if _, err := Tool(".", "lint", "ex.org/none/lint@v2.0.0"); err == nil {
+		t.Error("another version counts as installed")
+	}
+}
+
+// From prepare over run to merge, as on a GitHub runner. The sandbox may be
+// left out here: these mutants only compute.
+func TestMutantsFromPrepareToMerge(t *testing.T) {
+	small(t, map[string]string{
+		"docs/quality/project.json": strings.Replace(projectJSON, "{", `{"sandbox": {
+			"replace": {"where/where.go": "where/testdata/where.go.txt"}, "skip": {"TestOutside": "needs what the sandbox forbids"}}, `, 1),
+		"where/where.go":              "package where\n\nfunc Sandbox() bool { return false }\n",
+		"where/testdata/where.go.txt": "package where\n\nfunc Sandbox() bool { return true }\n",
+		"a/where_test.go": "package a\n\nimport (\n\t\"testing\"\n\n\t\"ex.org/m/where\"\n)\n\n" +
+			"func TestInside(t *testing.T) {\n\tif !where.Sandbox() {\n\t\tt.Error(\"the file was not replaced\")\n\t}\n}\n\n" +
+			"func TestOutside(t *testing.T) {\n\tif where.Sandbox() {\n\t\tt.Error(\"the test was not skipped\")\n\t}\n}\n",
+	})
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.results.Sources, err = r.sources(); err != nil {
+		t.Fatal(err)
+	}
+	r.results.Checks = map[string][]string{"vet": {}}
+	if err := measure.WriteJSON(r.path("results.json"), &r.results); err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	if err := Run([]string{"prepare", "-out", out, "-only", "a"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("RUNNER_ENVIRONMENT", "github-hosted")
+	if err := Run([]string{"run", "-src", "-j", "2", "-dir", out}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run([]string{"merge", out}); err != nil {
+		t.Fatal(err)
+	}
+	merged := results(t)
+	m := merged.Mutation["a"]
+	if m == nil || m.Error != "" || m.Tried == 0 || m.Killed == 0 || m.Source != merged.Sources["a"] {
+		t.Fatalf("got %+v", m)
+	}
+	if merged.Checks["vet"] == nil {
+		t.Error("merge lost the other results")
+	}
+	if err := Run([]string{"run", "-dir", t.TempDir()}); err == nil || !strings.Contains(err.Error(), "no plan.json") {
+		t.Errorf("run without prepare: %v", err)
+	}
+
+	other := filepath.Join(t.TempDir(), "other.json")
+	if err := measure.WriteJSON(other, map[string]*measure.Mutation{"b": {}}); err != nil {
+		t.Fatal(err)
+	}
+	for want, args := range map[string][]string{
+		"needs the result files": {"merge"},
+		"not a critical package": {"merge", other},
+		"no result.json":         {"merge", t.TempDir()},
+		"gone":                   {"merge", "gone"},
+		"needs -out":             {"prepare"},
+		"b is not a critical":    {"prepare", "-out", out, "-only", "b"},
+		"unexpected argument":    {"prepare", "x"},
+		"-target as":             {"prepare", "-out", out, "-target", "windows"},
+	} {
+		if err := Run(args); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%v: %v, want %q", args, err, want)
+		}
+	}
+	if err := Run([]string{"run", "x"}); err == nil {
+		t.Error("run with an argument")
+	}
+	testproject.Write(t, ".", map[string]string{"a/a_test.go": "package a\n\nfunc broken( {\n"})
+	if err := Run([]string{"prepare", "-out", out}); err == nil || !strings.HasPrefix(err.Error(), "a: ") {
+		t.Errorf("tests that don't compile: %v", err)
+	}
+}
+
+// report rates again after a change of evidence.json, without measuring.
+func TestReport(t *testing.T) {
+	small(t, map[string]string{"docs/quality/results.json": `{"commit": "abc1234", "date": "2026-12-25"}`,
+		"docs/quality/evidence.json": `{"reviews": [{"date": "2026-12-24", "what": "first", "serious": 2, "items": "X-1"}]}`})
+	if err := Run([]string{"report"}); err != nil {
+		t.Fatal(err)
+	}
+	text, err := os.ReadFile("docs/quality/REPORT.md")
+	if err != nil || !strings.Contains(string(text), "at `abc1234`") || !strings.Contains(string(text), "2 (2026-12-24)") {
+		t.Errorf("%v\n%.900s", err, text)
+	}
+	if err := os.Remove("docs/quality/REPORT.md"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir("docs/quality/REPORT.md", 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run([]string{"report"}); err == nil {
+		t.Error("the report can't be written: no error")
+	}
+}
+
+// A test that passes only the first time says nothing about mutants, so the
+// package gets no result.
+func TestMutantsNeedTestsThatStillPassAfterwards(t *testing.T) {
+	r := project(t, "package a\n\nfunc F(a int) bool { return a > 1 }\n", `package a
+
+import (
+	"os"
+	"testing"
+)
+
+func TestOnce(t *testing.T) {
+	F(1)
+	if err := os.Mkdir("mark", 0o700); err != nil {
+		t.Error(err)
+	}
+}
+`)
+	dir := t.TempDir()
+	p, err := r.build("a", nil, dir, 60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := trial{program: filepath.Join(dir, testBinary), dir: filepath.Join(r.root, "a")}.all(p, 1)
+	if !strings.Contains(m.Error, "afterwards") || m.Killed != 0 {
+		t.Errorf("got %+v", m)
+	}
+}
+
+// Files of prepare and run that are damaged or missing are errors, or a result
+// that says so; none counts as measured.
+func TestDamagedFilesOfTheMutants(t *testing.T) {
+	small(t, nil)
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("RUNNER_ENVIRONMENT", "github-hosted")
+	if err := Run([]string{"prepare", "-out", "go.mod"}); err == nil {
+		t.Error("prepare into a file")
+	}
+	testproject.Write(t, ".", map[string]string{"bad/a/plan.json": "{", "bad/a/result.json": "{", "none/a/plan.json": `{"package": "a"}`})
+	for _, command := range [][]string{{"run", "-dir", "bad"}, {"merge", "bad"}} {
+		if err := Run(command); err == nil {
+			t.Errorf("%v: no error", command)
+		}
+	}
+	if err := Run([]string{"run", "-dir", "none"}); err != nil {
+		t.Fatal(err)
+	}
+	var res map[string]*measure.Mutation
+	if err := measure.ReadJSON("none/a/result.json", &res); err != nil || res["a"] == nil || res["a"].Error == "" {
+		t.Errorf("without a test program: %+v, %v", res["a"], err)
+	}
+}

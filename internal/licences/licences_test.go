@@ -137,3 +137,39 @@ func TestRun(t *testing.T) {
 		}
 	}
 }
+
+// What can't be compared or written is an error, never a list that passes.
+func TestRunFails(t *testing.T) {
+	const good = `{"programs":[{"system":"windows/amd64","package":"./cmd/p"}]}`
+	for name, c := range map[string]struct{ settings, list, program string }{
+		"no settings":     {"", "x", "package main\n\nfunc main() {}\n"},
+		"no list":         {good, "", "package main\n\nfunc main() {}\n"},
+		"no such package": {strings.Replace(good, "cmd/p", "cmd/gone", 1), "x", "package main\n\nfunc main() {}\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Chdir(t.TempDir())
+			t.Setenv("GOWORK", "off")
+			put(t, "go.mod", "module own\n\ngo 1.27\n")
+			put(t, "cmd/p/main.go", c.program)
+			if c.settings != "" {
+				put(t, "scripts/licences.json", c.settings)
+			}
+			if c.list != "" {
+				put(t, "THIRD_PARTY_LICENSES", c.list)
+			}
+			var out bytes.Buffer
+			if err := Run([]string{"check"}, &out); err == nil || out.Len() > 0 {
+				t.Errorf("check: %v, %q", err, out.String())
+			}
+			if name == "no list" {
+				return // write needs none
+			}
+			if err := Run([]string{"write", "texts.txt"}, &out); err == nil {
+				t.Error("write reports nothing")
+			}
+			if _, err := os.Stat("texts.txt"); err == nil {
+				t.Error("write left a file")
+			}
+		})
+	}
+}
