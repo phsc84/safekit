@@ -1,7 +1,9 @@
 # Coverage floors per package, in % of statements.
 internal/check     90
 internal/measure   90
-internal/ci        70
+internal/ci        90
+internal/quality   88
+internal/secret    90
 internal/winres    90
-internal/licences  85
+internal/licences  90
 widget             85

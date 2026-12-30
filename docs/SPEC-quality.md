@@ -123,9 +123,10 @@ safekit is a library and a set of tools, not a program with files of a user. So 
   | `internal/check`, `internal/ci` | decide whether the checks of a program pass |
   | `internal/measure`, `internal/quality` | decide which level a program has |
   | `internal/licences` | decides whether the list of third-party code is complete |
+  | `internal/secret` | reads passwords and puts them on the clipboard, for `win32` |
 
-  The functions of `win32` for passwords (`ReadSecret`, `CopySecret`, `ClearSecretCopy`) are critical too. They are to move to a small package of their own, which then joins the list. The rest of `win32` is thin wrappers of Windows functions and is not critical.
-- **Coverage of the program** is that of all packages except `cmd` (only calls the packages in `internal`) and `guitest` (help for tests).
+  `win32` itself is thin wrappers of Windows functions and is not critical.
+- **Coverage of the program** is that of all packages except `cmd` (only calls the packages in `internal`) and `guitest` and `internal/testproject` (help for tests).
 - **Running it:** safekit uses its own tools from the source, so `go run ./cmd/quality check` instead of `go tool quality check`.
 - **Checks before a merge:** the CI job `static` runs `guard` as its last step ([SPEC-ci.md](SPEC-ci.md)). The coverage floors keep a package from getting worse; the 90 % here are the goal.
 - **Exceptions** are in `project.json`, with their reasons.

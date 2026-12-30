@@ -8,8 +8,8 @@
   },
   "deadcodeAllowed": "^(win32|widget|guitest)/",
   "skip": [],
-  "support": ["cmd", "guitest"],
-  "critical": ["internal/check", "internal/ci", "internal/licences", "internal/measure", "internal/quality", "widget"],
+  "support": ["cmd", "guitest", "internal/testproject"],
+  "critical": ["internal/check", "internal/ci", "internal/licences", "internal/measure", "internal/quality", "internal/secret", "widget"],
   "exceptions": [
     {"name": "widget/tiles.go TileView.message", "measure": "complexity", "value": 61, "reason": "One list: a case per message of Windows; taken over from DeskSafe"},
     {"name": "widget/tiles.go TileView.message", "measure": "lines", "value": 141, "reason": "One list: a case per message of Windows; taken over from DeskSafe"},

@@ -1,0 +1,282 @@
+//go:build windows
+
+package secret
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"runtime"
+	"slices"
+	"testing"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+const (
+	emCanUndo     = 0x00C6
+	emReplaceSel  = 0x00C2
+	esAutoHScroll = 0x80
+	esPassword    = 0x20
+	allAccess     = 0x10000000 // GENERIC_ALL
+)
+
+var (
+	procCreateWindowStation = user32.NewProc("CreateWindowStationW")
+	procSetProcessStation   = user32.NewProc("SetProcessWindowStation")
+	procCreateDesktop       = user32.NewProc("CreateDesktopW")
+	procSetThreadDesktop    = user32.NewProc("SetThreadDesktop")
+	procCreateWindowEx      = user32.NewProc("CreateWindowExW")
+	procDestroyWindow       = user32.NewProc("DestroyWindow")
+	procIsFormatAvailable   = user32.NewProc("IsClipboardFormatAvailable")
+	procGetClipboardData    = user32.NewProc("GetClipboardData")
+
+	desktop uintptr // of the private window station
+)
+
+// TestMain gives the tests a window station of their own. Each has its own
+// clipboard, so they never touch that of the user.
+func TestMain(m *testing.M) {
+	runtime.LockOSThread()
+	if err := ownStation(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1) // else the tests would empty the clipboard of the user
+	}
+	os.Exit(m.Run())
+}
+
+func ownStation() error {
+	station, _, err := procCreateWindowStation.Call(0, 0, allAccess, 0)
+	if station == 0 {
+		return lastErr("CreateWindowStation", err)
+	}
+	if r, _, err := procSetProcessStation.Call(station); r == 0 {
+		return lastErr("SetProcessWindowStation", err)
+	}
+	desktop, _, err = procCreateDesktop.Call(uintptr(unsafe.Pointer(utf16Ptr("secret"))), 0, 0, 0, allAccess, 0)
+	if desktop == 0 {
+		return lastErr("CreateDesktop", err)
+	}
+	return nil
+}
+
+func utf16Ptr(s string) *uint16 {
+	p, err := windows.UTF16PtrFromString(s)
+	if err != nil {
+		panic(err)
+	}
+	return p
+}
+
+// window creates a control on the private desktop. The test keeps its thread,
+// which ends with it: a thread that had a window can't change its desktop. So a
+// test has only one.
+func window(t *testing.T, class string, style uintptr) windows.HWND {
+	t.Helper()
+	runtime.LockOSThread()
+	if r, _, err := procSetThreadDesktop.Call(desktop); r == 0 {
+		t.Fatal(lastErr("SetThreadDesktop", err))
+	}
+	h, _, err := procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(utf16Ptr(class))), 0, style, 0, 0, 200, 24, 0, 0, 0, 0)
+	if h == 0 {
+		t.Fatal(lastErr("CreateWindowEx", err))
+	}
+	t.Cleanup(func() { procDestroyWindow.Call(h) })
+	return windows.HWND(h)
+}
+
+// enter types units, so that there is something to undo.
+func enter(t *testing.T, edit windows.HWND, units []uint16) {
+	t.Helper()
+	units = append(slices.Clone(units), 0)
+	procSendMessageW.Call(uintptr(edit), emReplaceSel, 1, uintptr(unsafe.Pointer(&units[0])))
+	if !canUndo(edit) {
+		t.Fatal("test setup: the typed text should be undoable")
+	}
+}
+
+func canUndo(edit windows.HWND) bool {
+	r, _, _ := procSendMessageW.Call(uintptr(edit), emCanUndo, 0, 0)
+	return r != 0
+}
+
+func units(s string) []uint16 { u := toUTF16([]byte(s)); return u[:len(u)-1] }
+
+// The typed recovery code is a secret in a field without dots; it is read and
+// cleared like a password.
+func TestReadReturnsUTF8AndClearsTheControl(t *testing.T) {
+	for style, secret := range map[uintptr]string{
+		esPassword | esAutoHScroll: "pässwörd 😀 €",
+		esAutoHScroll:              "K7Q2-M9XD-4TPR-8WZN-C3HF-6JBV",
+	} {
+		t.Run(secret, func(t *testing.T) {
+			edit := window(t, "EDIT", style)
+			enter(t, edit, units(secret))
+			got, err := Read(edit)
+			if err != nil || string(got) != secret {
+				t.Fatalf("Read = %q, %v; want %q", got, err, secret)
+			}
+			if n := len(Buffer(edit)); n != 0 {
+				t.Errorf("the control must be empty afterwards, holds %d units", n)
+			}
+			if canUndo(edit) {
+				t.Error("undo must not bring the secret back")
+			}
+		})
+	}
+}
+
+// A lone surrogate, which a paste can put into a field, is refused rather
+// than converted: "\uD800a" and "\uD800b" must not give the same password.
+// The control is cleared all the same.
+func TestReadRefusesALoneSurrogate(t *testing.T) {
+	for name, units := range map[string][]uint16{
+		"high surrogate before a letter": {'p', 0xD800, 'a'},
+		"high surrogate at the end":      {'p', 'w', 0xD83D},
+		"low surrogate alone":            {'p', 0xDE00, 'w'},
+		"two high surrogates":            {0xD83D, 0xD83D, 0xDE00},
+	} {
+		t.Run(name, func(t *testing.T) {
+			edit := window(t, "EDIT", esPassword|esAutoHScroll)
+			enter(t, edit, units)
+			got, err := Read(edit)
+			if !errors.Is(err, ErrLoneSurrogate) || got != nil {
+				t.Errorf("Read = %q, %v; want ErrLoneSurrogate", got, err)
+			}
+			if n := len(Buffer(edit)); n != 0 {
+				t.Errorf("the control must be empty afterwards, holds %d units", n)
+			}
+		})
+	}
+}
+
+// A character outside printable ASCII is found, and the field keeps its text.
+func TestHasNonASCII(t *testing.T) {
+	edit := window(t, "EDIT", esPassword|esAutoHScroll)
+	for text, want := range map[string]bool{"": false, " plain ASCII ~!": false, "café": true, "tab\there": true, "\x7f": true, "😀": true} {
+		SetText(edit, []byte(text))
+		if got := HasNonASCII(edit); got != want {
+			t.Errorf("HasNonASCII(%q) = %v, want %v", text, got, want)
+		}
+		if got := windows.UTF16ToString(Buffer(edit)); got != text {
+			t.Errorf("the field must keep %q, has %q", text, got)
+		}
+	}
+}
+
+func TestToUTF16MatchesStringConversion(t *testing.T) {
+	for _, s := range []string{"", "K7QF2-9M2DX", "Grüße €", "key 😀"} {
+		want, err := windows.UTF16FromString(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := toUTF16([]byte(s))
+		if !slices.Equal(got, want) {
+			t.Errorf("%q: got %v, want %v", s, got, want)
+		}
+		if cap(got) != len(s)+1 {
+			t.Errorf("%q: capacity %d, want %d: the buffer grew and left a copy", s, cap(got), len(s)+1)
+		}
+	}
+}
+
+func TestEncodeRuneMatchesUTF8(t *testing.T) {
+	for _, r := range []rune{'a', 'ä', '€', '😀', 0x7F, 0x80, 0x7FF, 0x800, 0xFFFF, 0x10000, 0x10FFFF} {
+		var p [4]byte
+		n := encodeRune(p[:], r)
+		if want := string(r); string(p[:n]) != want {
+			t.Errorf("encodeRune(%U) = % x, want % x", r, p[:n], []byte(want))
+		}
+	}
+}
+
+// clipboard returns the text on the clipboard and how many of the formats
+// that mark a secret are there.
+func clipboard(t *testing.T, owner windows.HWND) (string, int) {
+	t.Helper()
+	if r, _, err := procOpenClipboard.Call(uintptr(owner)); r == 0 {
+		t.Fatal(lastErr("OpenClipboard", err))
+	}
+	defer procCloseClipboard.Call()
+	marks := 0
+	for _, name := range markFormats {
+		format, _, _ := procRegisterClipFmt.Call(uintptr(unsafe.Pointer(utf16Ptr(name))))
+		if r, _, _ := procIsFormatAvailable.Call(format); r != 0 {
+			marks++
+		}
+	}
+	h, _, _ := procGetClipboardData.Call(cfUnicodeText)
+	if h == 0 {
+		return "", marks
+	}
+	p, _, _ := procGlobalLock.Call(h)
+	defer procGlobalUnlock.Call(h)
+	var buf [100]uint16
+	procRtlMoveMemory.Call(uintptr(unsafe.Pointer(&buf[0])), p, 2*uintptr(len("SECRET-CODE")+1))
+	return windows.UTF16ToString(buf[:]), marks
+}
+
+// Something the user copied after the secret is left alone.
+func TestClearCopyLeavesWhatWasCopiedSince(t *testing.T) {
+	owner := window(t, "STATIC", 0)
+	seq, err := Copy(owner, []byte("SECRET-CODE"))
+	if err != nil || seq == 0 {
+		t.Fatalf("Copy: %d, %v", seq, err)
+	}
+	if text, marks := clipboard(t, owner); text != "SECRET-CODE" || marks != len(markFormats) {
+		t.Errorf("the clipboard has %q with %d marks", text, marks)
+	}
+	if !ClearCopy(owner, seq) || Sequence() == seq {
+		t.Error("the secret must be taken off the clipboard")
+	}
+	if text, _ := clipboard(t, owner); text != "" {
+		t.Errorf("the clipboard still has %q", text)
+	}
+
+	if seq, err = Copy(owner, []byte("SECRET-CODE")); err != nil {
+		t.Fatal(err)
+	}
+	if err := CopyText(owner, "user's text"); err != nil {
+		t.Fatal(err)
+	}
+	if ClearCopy(owner, seq) || ClearCopy(owner, 0) {
+		t.Error("something copied since must be left alone")
+	}
+	if text, marks := clipboard(t, owner); text != "user's text" || marks != 0 {
+		t.Errorf("the clipboard has %q with %d marks", text, marks)
+	}
+	if err := CopyText(owner, "a\x00b"); err == nil {
+		t.Error("text with a NUL would be cut off without an error")
+	}
+}
+
+// While another window has the clipboard open, nothing is copied or cleared,
+// and the caller hears of it.
+func TestClipboardInUse(t *testing.T) {
+	owner := window(t, "STATIC", 0)
+	seq, err := Copy(owner, []byte("SECRET-CODE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const gone = windows.HWND(1) // no window: Windows refuses to open for it
+	if _, err := Copy(gone, []byte("x")); err == nil {
+		t.Error("Copy reports nothing")
+	}
+	if ClearCopy(gone, seq) {
+		t.Error("ClearCopy claims to have emptied the clipboard")
+	}
+	// Closed again, so that setClipboardData has no clipboard to write to.
+	if err := setClipboardData(cfUnicodeText, unsafe.Pointer(&[]uint16{0}[0]), 2); err == nil {
+		t.Error("writing to a closed clipboard reports nothing")
+	}
+}
+
+func TestLastErr(t *testing.T) {
+	if got := lastErr("F", windows.Errno(0)).Error(); got != "F failed" {
+		t.Error(got)
+	}
+	if err := lastErr("F", windows.ERROR_ACCESS_DENIED); !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+		t.Error(err)
+	}
+}
