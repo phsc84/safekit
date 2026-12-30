@@ -200,6 +200,10 @@ func TestTextEditorScrollsAtOnce(t *testing.T) {
 func TestTextEditorIsQuick(t *testing.T) {
 	text := numbered(18000) // about 500,000 characters
 	e := shownEditor(t, text)
+	limit := 250 * time.Millisecond // far above what it takes, for a slow runner
+	if raceDetector {
+		limit = time.Second
+	}
 	quick := func(what string, do func()) {
 		t.Helper()
 		// The fastest of ten: other test programs that run at the same time
@@ -212,7 +216,7 @@ func TestTextEditorIsQuick(t *testing.T) {
 			took = append(took, time.Since(start))
 		}
 		t.Logf("%s: %v", what, took)
-		if fastest := slices.Min(took); fastest > 250*time.Millisecond { // far above what it takes, for a slow runner
+		if fastest := slices.Min(took); fastest > limit {
 			t.Errorf("%s takes %v", what, fastest)
 		}
 	}
