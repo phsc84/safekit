@@ -29,7 +29,7 @@ go tool ci test race   # any jobs, in this order
 
 In safekit itself it is `go run ./cmd/ci` instead of `go tool ci`.
 
-It ends with a summary (`PASS`, `FAIL` or `SKIP` per job, and the steps that failed) and writes its logs to the folder that `out` in `scripts/ci/ci.json` names, one subfolder per job (`-out` changes that, `-fuzztime` the time per fuzz target). Exit code 0 when every job passed or was skipped, 1 when one failed; "exit status 2" when the runner could not run at all (no `go.mod`, a command not found, an unreadable floors file). Without a gcc, `race` is skipped on the PC (section 5).
+It ends with a summary (`PASS`, `FAIL` or `SKIP` per job, and the steps that failed) and writes its logs to the folder that `out` in `scripts/ci/ci.json` names, one subfolder per job (`-out` changes that, `-fuzztime` the time per fuzz target). Exit code 0 when every job passed or was skipped, 1 when one failed; "exit status 2" when the runner could not run at all (no `go.mod`, a command not found, an unreadable floors file, a folder `<out>/<job>` with files that are not from the runner). Without a gcc, `race` is skipped on the PC (section 5).
 
 Run `go tool ci fast` before a push when a red run on GitHub would cost you more time than the checks do here. GitHub checks every push anyway.
 

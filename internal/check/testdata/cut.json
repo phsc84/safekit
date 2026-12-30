@@ -1,0 +1,36 @@
+{"Action":"start","Package":"example.com/fx/cleanup"}
+{"Action":"start","Package":"example.com/fx/exit"}
+{"Action":"start","Package":"example.com/fx/logfatal"}
+{"Action":"start","Package":"example.com/fx/parent"}
+{"Action":"run","Package":"example.com/fx/exit","Test":"TestExit"}
+{"Action":"output","Package":"example.com/fx/exit","Test":"TestExit","Output":"=== RUN   TestExit\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/fx/exit","Test":"TestExit","Output":"reason for exit\n"}
+{"Action":"output","Package":"example.com/fx/exit","Output":"FAIL\texample.com/fx/exit\t0.866s\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/fx/exit","Elapsed":0.866}
+{"Action":"run","Package":"example.com/fx/cleanup","Test":"TestBad"}
+{"Action":"output","Package":"example.com/fx/cleanup","Test":"TestBad","Output":"=== RUN   TestBad\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/fx/cleanup","Test":"TestBad","Output":"    a_test.go:9: bad reason\n","OutputType":"error"}
+{"Action":"output","Package":"example.com/fx/cleanup","Test":"TestBad","Output":"--- FAIL: TestBad (0.00s)\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/fx/cleanup","Test":"TestBad","Elapsed":0}
+{"Action":"output","Package":"example.com/fx/cleanup","Output":"FAIL\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/fx/cleanup","Output":"main reason\n"}
+{"Action":"output","Package":"example.com/fx/cleanup","Output":"FAIL\texample.com/fx/cleanup\t1.868s\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/fx/cleanup","Elapsed":1.876}
+{"Action":"run","Package":"example.com/fx/parent","Test":"TestParent"}
+{"Action":"output","Package":"example.com/fx/parent","Test":"TestParent","Output":"=== RUN   TestParent\n","OutputType":"frame"}
+{"Action":"run","Package":"example.com/fx/parent","Test":"TestParent/sub"}
+{"Action":"output","Package":"example.com/fx/parent","Test":"TestParent/sub","Output":"=== RUN   TestParent/sub\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/fx/parent","Test":"TestParent/sub","Output":"    a_test.go:7: sub reason\n","OutputType":"error"}
+{"Action":"output","Package":"example.com/fx/parent","Test":"TestParent/sub","Output":"--- FAIL: TestParent/sub (0.00s)\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/fx/parent","Test":"TestParent/sub","Elapsed":0}
+{"Action":"output","Package":"example.com/fx/parent","Test":"TestParent","Output":"    a_test.go:7: parent reason\n","OutputType":"error"}
+{"Action":"output","Package":"example.com/fx/parent","Test":"TestParent","Output":"--- FAIL: TestParent (0.00s)\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/fx/parent","Test":"TestParent","Elapsed":0}
+{"Action":"output","Package":"example.com/fx/parent","Output":"FAIL\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/fx/parent","Output":"FAIL\texample.com/fx/parent\t1.830s\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/fx/parent","Elapsed":1.845}
+{"Action":"run","Package":"example.com/fx/logfatal","Test":"TestLog"}
+{"Action":"output","Package":"example.com/fx/logfatal","Test":"TestLog","Output":"=== RUN   TestLog\n","OutputType":"frame"}
+{"Action":"output","Package":"example.com/fx/logfatal","Test":"TestLog","Output":"2026/12/30 12:33:29 reason logfatal\n"}
+{"Action":"output","Package":"example.com/fx/logfatal","Output":"FAIL\texample.com/fx/logfatal\t5.095s\n","OutputType":"frame"}
+{"Action":"fail","Package":"example.com/fx/logfatal","Elapsed":5.123}

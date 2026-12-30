@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -170,8 +169,6 @@ func sourceHash(dir string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil))[:16], nil
 }
 
-var testFunc = regexp.MustCompile(`(?m)^func (Test\w+)\(`)
-
 // tests returns the tests evidence.json names, as far as they exist.
 func (r *repo) tests() ([]string, error) {
 	named := map[string]bool{}
@@ -189,13 +186,17 @@ func (r *repo) tests() ([]string, error) {
 		if !strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(r.root, name))
-		if err != nil {
+		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(r.root, name), nil, parser.SkipObjectResolution)
+		if file == nil { // of one with a mistake, which go vet names, it has the rest
 			return nil, err
 		}
 		pkg := name[:strings.LastIndex(name, "/")+1]
-		for _, m := range testFunc.FindAllSubmatch(data, -1) {
-			if t := strings.TrimSuffix(pkg, "/") + " " + string(m[1]); named[t] {
+		for _, d := range file.Decls {
+			f, ok := d.(*ast.FuncDecl)
+			if !ok || f.Recv != nil || !strings.HasPrefix(f.Name.Name, "Test") {
+				continue
+			}
+			if t := strings.TrimSuffix(pkg, "/") + " " + f.Name.Name; named[t] {
 				found = append(found, t)
 			}
 		}

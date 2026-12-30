@@ -300,6 +300,9 @@ func TestLevels(t *testing.T) {
 		{"89 days", func(_ *Project, _ *Results, e *Evidence) { e.RealUseSince = "2026-01-02" }, 3},
 		{"a defect in use", func(_ *Project, _ *Results, e *Evidence) { e.Defects = []Defect{{"2026-02-01", "x"}} }, 3},
 		{"not in use", func(_ *Project, _ *Results, e *Evidence) { e.RealUseSince = "" }, 3},
+		{"not in use, with a defect", func(_ *Project, _ *Results, e *Evidence) {
+			e.RealUseSince, e.Defects = "", []Defect{{Date: "2025-01-01"}}
+		}, 3},
 	} {
 		p, r, e, today := mature()
 		c.do(p, r, e)

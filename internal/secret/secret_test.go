@@ -30,7 +30,6 @@ var (
 	procSetThreadDesktop    = user32.NewProc("SetThreadDesktop")
 	procCreateWindowEx      = user32.NewProc("CreateWindowExW")
 	procDestroyWindow       = user32.NewProc("DestroyWindow")
-	procIsFormatAvailable   = user32.NewProc("IsClipboardFormatAvailable")
 	procGetClipboardData    = user32.NewProc("GetClipboardData")
 
 	desktop uintptr // of the private window station
@@ -298,6 +297,65 @@ func TestClearCopyLeavesWhatWasCopiedSince(t *testing.T) {
 	}
 	if err := CopyText(owner, "a\x00b"); err == nil {
 		t.Error("text with a NUL would be cut off without an error")
+	}
+}
+
+// Another program can add a format without emptying the clipboard. The number
+// is then another one, but the secret is still there.
+func TestClearCopyAfterAnAddedFormat(t *testing.T) {
+	owner := window(t, "STATIC", 0)
+	add := func() {
+		t.Helper()
+		format, err := registerFormat("SafekitTestFormat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := open(0); err != nil {
+			t.Fatal(err)
+		}
+		defer procCloseClipboard.Call()
+		var data uint32
+		if err := setClipboardData(format, unsafe.Pointer(&data), unsafe.Sizeof(data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := Copy(owner, []byte("FIRST-CODE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seq, err := Copy(owner, []byte("SECRET-CODE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	add()
+	if Sequence() == seq {
+		t.Fatal("test setup: the added format did not raise the number")
+	}
+	if err := ClearCopy(owner, first); err != nil {
+		t.Error(err)
+	}
+	if text, _ := clipboard(t, owner); text != "SECRET-CODE" {
+		t.Errorf("clearing the first secret took away the second: %q", text)
+	}
+	if err := ClearCopy(owner, seq); err != nil {
+		t.Error(err)
+	}
+	if text, _ := clipboard(t, owner); text != "" {
+		t.Errorf("the clipboard still has %q", text)
+	}
+
+	if seq, err = Copy(owner, []byte("SECRET-CODE")); err != nil {
+		t.Fatal(err)
+	}
+	if err := CopyText(owner, "user's text"); err != nil {
+		t.Fatal(err)
+	}
+	add()
+	if err := ClearCopy(owner, seq); err != nil {
+		t.Error(err)
+	}
+	if text, _ := clipboard(t, owner); text != "user's text" {
+		t.Errorf("the clipboard has %q", text)
 	}
 }
 

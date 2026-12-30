@@ -101,7 +101,8 @@ func (p *Panel) Checkbox(text string, id uintptr) win32.HWND {
 	return p.add(child{style: TextBody, styled: true}, "BUTTON", text, win32.WS_TABSTOP|win32.BS_AUTOCHECKBOX, id)
 }
 
-// Link creates a link; its click reaches OnCommand with code 0.
+// Link creates a link; its click reaches OnCommand with code 0. The text is
+// markup for Windows: a "<" in it is left out.
 func (p *Panel) Link(text string, id uintptr) win32.HWND {
 	markup := "<a>" + strings.ReplaceAll(text, "<", "") + "</a>"
 	return p.add(child{style: TextSmall, link: true, styled: true}, win32.WC_LINK, markup, win32.WS_TABSTOP|win32.LWS_TRANSPARENT, id)

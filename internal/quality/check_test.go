@@ -384,6 +384,8 @@ func TestMutantsFromPrepareToMerge(t *testing.T) {
 		"b is not a critical":    {"prepare", "-out", out, "-only", "b"},
 		"unexpected argument":    {"prepare", "x"},
 		"-target as":             {"prepare", "-out", out, "-target", "windows"},
+		"-n of at least 1":       {"prepare", "-out", out, "-n", "-1"},
+		"-j of at least 1":       {"run", "-dir", out, "-j", "0"},
 	} {
 		if err := Run(args); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v: %v, want %q", args, err, want)
@@ -573,10 +575,10 @@ func TestVetWithoutFindings(t *testing.T) {
 // of the same state are the same text, so lists have an order.
 func TestFilesAndTestsHaveAnOrder(t *testing.T) {
 	small(t, map[string]string{
-		"docs/quality/evidence.json": `{"operations": [{"name": "save", "tests": {"crash": "b TestB", "cancel": "a TestA", "disk full": "b TestB", "drive missing": "a TestA2"}}]}`,
+		"docs/quality/evidence.json": `{"operations": [{"name": "save", "tests": {"crash": "b TestB", "cancel": "a TestA", "disk full": "b TestB", "drive missing": "a TestA2"}}, {"name": "load", "tests": {"crash": "a TestGone", "cancel": "a helper"}}]}`,
 		"a/z_test.go":                "package a\n\nimport \"testing\"\n\nfunc TestA2(t *testing.T) {}\n\nfunc TestA(t *testing.T) {}\n",
 		"b/b_test.go":                "package b\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
-		"a/a_test.go":                "package a\n",
+		"a/a_test.go":                "package a\n\nfunc helper() {}\n\n/*\nfunc TestGone(t *testing.T) {}\n*/\n",
 	})
 	r, err := open()
 	if err != nil {

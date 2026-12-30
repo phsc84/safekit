@@ -50,8 +50,9 @@ func readConfig(root string) (*config, error) {
 	if err := measure.ReadJSON(filepath.Join(root, configFile), c); err != nil {
 		return nil, err
 	}
-	if c.Out == "" {
-		return nil, fmt.Errorf("%s: no out", configFile)
+	// The runner empties the folders in it, so it is one of its own.
+	if out := filepath.Clean(c.Out); c.Out == "" || out == "." || !filepath.IsLocal(out) {
+		return nil, fmt.Errorf("%s: out %q is no folder inside the project", configFile, c.Out)
 	}
 	if d, err := time.ParseDuration(c.Fuzztime); err != nil || d <= 0 {
 		return nil, fmt.Errorf("%s: fuzztime %q is no duration", configFile, c.Fuzztime)

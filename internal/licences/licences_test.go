@@ -41,6 +41,12 @@ func TestTexts(t *testing.T) {
 	if _, err := texts([]module{{Path: "gone", Dir: filepath.Join(dir, "gone")}}); err == nil {
 		t.Error("a missing folder is no error")
 	}
+	for _, folder := range []string{filepath.Join(dir, "b"), filepath.Join(a.Dir, "gone")} {
+		a.folders = []string{a.Dir, folder}
+		if _, err := texts([]module{a}); err == nil {
+			t.Errorf("a package in %s is no error", folder)
+		}
+	}
 }
 
 func TestCompare(t *testing.T) {
@@ -65,6 +71,10 @@ func TestDecode(t *testing.T) {
 	mods, err := decode(nil, []byte(`{} {"Module":{"Path":"own","Main":true}} {"Module":{"Path":"a","Dir":"x","Replace":{"Path":"../a","Dir":"y"}}}`))
 	if err != nil || len(mods) != 1 || mods[0].Path != "a" || mods[0].Dir != "y" {
 		t.Errorf("%v, %v", mods, err)
+	}
+	mods, err = decode(mods, []byte(`{"Standard":true,"Root":"go","Dir":"go/src/fmt"} {"Dir":"y/b","EmbedFiles":["f/x"],"Module":{"Path":"a","Dir":"y"}}`))
+	if err != nil || len(mods) != 2 || len(mods[0].folders) != 3 || mods[0].folders[2] != filepath.Join("y", "b", "f") || mods[1].Path != goName || mods[1].Dir != "go" {
+		t.Errorf("%+v, %v", mods, err)
 	}
 	if _, err := decode(nil, []byte("{")); err == nil {
 		t.Error("broken output is no error")
@@ -99,7 +109,13 @@ func TestRun(t *testing.T) {
 	t.Setenv("GOWORK", "off")
 	put(t, "go.mod", "module own\n\ngo 1.27\n\nrequire example.com/dep v1.0.0\n\nreplace example.com/dep => ./dep\n")
 	put(t, "dep/go.mod", "module example.com/dep\n\ngo 1.27\n")
-	put(t, "dep/dep.go", "package dep\n")
+	put(t, "dep/dep.go", "package dep\n\nimport _ \"example.com/dep/other/code\"\n")
+	put(t, "dep/other/LICENSE", "of someone else")
+	put(t, "dep/other/code/code.go", "package code\n\nimport _ \"embed\"\n\n//go:embed fonts/a.txt\nvar A string\n")
+	put(t, "dep/other/code/fonts/a.txt", "a")
+	put(t, "dep/other/code/fonts/COPYING", "of the font")
+	put(t, "dep/unused/unused.go", "package unused\n")
+	put(t, "dep/unused/LICENSE", "of what is not built in")
 	put(t, "dep/LICENSE", "the licence of dep")
 	put(t, "cmd/p/main.go", "package main\n\nfunc main() {}\n")
 	put(t, "cmd/p/x_darwin.go", "package main\n\nimport _ \"example.com/dep\"\n")
@@ -132,6 +148,10 @@ func TestRun(t *testing.T) {
 	b, err := os.ReadFile("texts.txt")
 	if s := string(b); err != nil || !strings.Contains(s, "the licence of dep") || !strings.HasPrefix(s, "Go standard library and runtime: LICENSE") {
 		t.Errorf("%.200s, %v", b, err)
+	}
+	if s := string(b); !strings.Contains(s, "example.com/dep v1.0.0: other/LICENSE\n") || !strings.Contains(s, "of someone else") ||
+		!strings.Contains(s, "other/code/fonts/COPYING\n") || strings.Contains(s, "not built in") {
+		t.Errorf("the licences inside a module: %.200s", s[strings.Index(s, "example.com/dep"):])
 	}
 	for _, args := range [][]string{nil, {"write"}, {"check", "x"}, {"other"}} {
 		if err := Run(args, &out); err == nil || !strings.HasPrefix(err.Error(), "usage") {

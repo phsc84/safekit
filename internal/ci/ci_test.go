@@ -29,6 +29,8 @@ func TestConfigRefusesWhatItCannotUse(t *testing.T) {
 	for name, text := range map[string]string{
 		"unknown field":   `{"out": "o", "fuzztime": "30s", "fuzz": true}`,
 		"no out":          `{"fuzztime": "30s"}`,
+		"out is all":      `{"out": "./", "fuzztime": "30s"}`,
+		"out is above":    `{"out": "a/../..", "fuzztime": "30s"}`,
 		"no fuzztime":     `{"out": "o"}`,
 		"no time":         `{"out": "o", "fuzztime": "0s"}`,
 		"fuzztime":        `{"out": "o", "fuzztime": "long"}`,
@@ -43,6 +45,31 @@ func TestConfigRefusesWhatItCannotUse(t *testing.T) {
 		if code := Main([]string{"gui"}); code != 2 {
 			t.Errorf("%s: exit code %d, want 2", name, code)
 		}
+	}
+}
+
+// A folder the runner did not make is never emptied.
+func TestOutKeepsTheFilesOfOthers(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	const step = `{"out": "sandbox/ci", "fuzztime": "30s", "steps": [{"job": "gui", "name": "good", "run": ["go", "version"]}]}`
+	root := project(t, map[string]string{"scripts/ci/ci.json": step, "gui/work.txt": "mine", "sandbox/ci/gui/old.log": "of a runner before the mark"})
+	if code := Main([]string{"-out", ".", "gui"}); code != 2 {
+		t.Errorf("exit code %d, want 2", code)
+	}
+	if b, err := os.ReadFile(filepath.Join(root, "gui", "work.txt")); string(b) != "mine" {
+		t.Errorf("the file is gone: %v", err)
+	}
+	if entries, err := os.ReadDir(filepath.Join(root, "gui")); len(entries) != 1 {
+		t.Errorf("written into the folder: %v, %v", entries, err)
+	}
+	other := t.TempDir()
+	for _, out := range []string{"", other, other} { // the second time, other has the logs of the first
+		if code := Main([]string{"-out", out, "gui"}); code != 0 {
+			t.Errorf("-out %q: exit code %d", out, code)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "sandbox", "ci", "gui", "old.log")); err == nil {
+		t.Error("the folder of ci.json is not emptied")
 	}
 }
 

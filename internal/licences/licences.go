@@ -39,7 +39,13 @@ type module struct {
 	Path, Version, Dir string
 	Main               bool
 	Replace            *module
+	// folders are those of its packages, and of the files embedded in them, that are built in.
+	folders []string
 }
+
+// goName stands for Go itself, whose licence is asked for too. It sorts before
+// all modules: their paths begin with a small letter or a digit.
+const goName = "Go standard library and runtime"
 
 // Run is the command line; the current folder is the root of the project.
 func Run(args []string, out io.Writer) error {
@@ -64,6 +70,7 @@ func Check(root string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	mods = slices.DeleteFunc(mods, func(m module) bool { return m.Path == goName })
 	list, err := os.ReadFile(filepath.Join(root, listFile))
 	if err != nil {
 		return err
@@ -81,12 +88,7 @@ func write(file string) error {
 	if err != nil {
 		return err
 	}
-	goroot, err := goCommand(".", nil, "env", "GOROOT")
-	if err != nil {
-		return err
-	}
-	std := module{Path: "Go standard library and runtime", Dir: strings.TrimSpace(string(goroot))}
-	b, err := texts(append([]module{std}, mods...))
+	b, err := texts(mods)
 	if err != nil {
 		return err
 	}
@@ -126,8 +128,8 @@ func goCommand(dir string, env []string, args ...string) ([]byte, error) {
 	return b, nil
 }
 
-// modules lists the modules the programs of the project in root are built
-// from, each once, by path.
+// modules lists what the programs of the project in root are built from: Go
+// itself, then the modules, each once, by path.
 func modules(root string) ([]module, error) {
 	s, err := load(filepath.Join(root, settingsFile))
 	if err != nil {
@@ -136,7 +138,7 @@ func modules(root string) ([]module, error) {
 	var mods []module
 	for _, p := range s.Programs {
 		goos, goarch, _ := strings.Cut(p.System, "/")
-		b, err := goCommand(root, []string{"GOOS=" + goos, "GOARCH=" + goarch, "CGO_ENABLED=0"}, "list", "-deps", "-json=Module", p.Package)
+		b, err := goCommand(root, []string{"GOOS=" + goos, "GOARCH=" + goarch, "CGO_ENABLED=0"}, "list", "-deps", "-json=Module,Standard,Root,Dir,EmbedFiles", p.Package)
 		if err != nil {
 			return nil, err
 		}
@@ -145,24 +147,40 @@ func modules(root string) ([]module, error) {
 		}
 	}
 	slices.SortFunc(mods, func(a, b module) int { return cmp.Compare(a.Path, b.Path) })
-	return slices.CompactFunc(mods, func(a, b module) bool { return a.Path == b.Path }), nil
+	return mods, nil
 }
 
-// decode adds the modules in the output of go list to mods, without the
-// project's own.
+// decode adds Go and the modules in the output of go list to mods, each once,
+// without the project's own.
 func decode(mods []module, b []byte) ([]module, error) {
 	for d := json.NewDecoder(bytes.NewReader(b)); ; {
-		var p struct{ Module *module }
+		var p struct {
+			Module     *module
+			Standard   bool
+			Root, Dir  string
+			EmbedFiles []string
+		}
 		if err := d.Decode(&p); errors.Is(err, io.EOF) {
 			return mods, nil
 		} else if err != nil {
 			return nil, err
 		}
-		if m := p.Module; m != nil && !m.Main {
-			if m.Replace != nil {
-				m.Dir = m.Replace.Dir
-			}
-			mods = append(mods, *m)
+		m := p.Module
+		switch {
+		case p.Standard:
+			m = &module{Path: goName, Dir: p.Root}
+		case m == nil || m.Main:
+			continue
+		case m.Replace != nil:
+			m.Dir = m.Replace.Dir
+		}
+		i := slices.IndexFunc(mods, func(o module) bool { return o.Path == m.Path })
+		if i < 0 {
+			i, mods = len(mods), append(mods, *m)
+		}
+		mods[i].folders = append(mods[i].folders, p.Dir)
+		for _, f := range p.EmbedFiles {
+			mods[i].folders = append(mods[i].folders, filepath.Dir(filepath.Join(p.Dir, f)))
 		}
 	}
 }
@@ -208,29 +226,65 @@ func sorted(set map[string]bool) []string {
 func texts(mods []module) ([]byte, error) {
 	var b bytes.Buffer
 	for _, m := range mods {
-		entries, err := os.ReadDir(m.Dir)
+		found, err := m.write(&b, ".")
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", m.Path, err)
-		}
-		found := false
-		for _, e := range entries {
-			if e.IsDir() || !isLicence(e.Name()) {
-				continue
-			}
-			t, err := os.ReadFile(filepath.Join(m.Dir, e.Name()))
-			if err != nil {
-				return nil, err
-			}
-			found = found || isWhole(e.Name(), t)
-			title := strings.TrimSpace(m.Path+" "+m.Version) + ": " + e.Name()
-			fmt.Fprintf(&b, "%s\n%s\n\n%s\n\n\n", title, strings.Repeat("=", len(title)),
-				strings.TrimSpace(strings.ReplaceAll(string(t), "\r\n", "\n")))
 		}
 		if !found {
 			return nil, fmt.Errorf("%s has no licence file", m.Path)
 		}
+		below, err := m.below()
+		if err != nil {
+			return nil, err
+		}
+		for _, folder := range below {
+			if _, err := m.write(&b, folder); err != nil {
+				return nil, fmt.Errorf("%s: %w", m.Path, err)
+			}
+		}
 	}
 	return b.Bytes(), nil
+}
+
+// below lists the folders below that of the module that lead to what is built
+// in, each once: code taken over from someone else has its licence there.
+func (m module) below() ([]string, error) {
+	var all []string
+	for _, folder := range m.folders {
+		rel, err := filepath.Rel(m.Dir, folder)
+		if err != nil || !filepath.IsLocal(rel) {
+			return nil, fmt.Errorf("%s: %s is not in %s", m.Path, folder, m.Dir)
+		}
+		for ; rel != "."; rel = filepath.Dir(rel) {
+			all = append(all, rel)
+		}
+	}
+	slices.Sort(all)
+	return slices.Compact(all), nil
+}
+
+// write adds the licence files in a folder of the module to b, and says
+// whether one of them is a licence text.
+func (m module) write(b *bytes.Buffer, folder string) (found bool, err error) {
+	entries, err := os.ReadDir(filepath.Join(m.Dir, folder))
+	if err != nil {
+		return false, err
+	}
+	for _, e := range entries {
+		if e.IsDir() || !isLicence(e.Name()) {
+			continue
+		}
+		file := filepath.Join(folder, e.Name())
+		t, err := os.ReadFile(filepath.Join(m.Dir, file))
+		if err != nil {
+			return false, err
+		}
+		found = found || isWhole(e.Name(), t)
+		title := strings.TrimSpace(m.Path+" "+m.Version) + ": " + filepath.ToSlash(file)
+		fmt.Fprintf(b, "%s\n%s\n\n%s\n\n\n", title, strings.Repeat("=", len(title)),
+			strings.TrimSpace(strings.ReplaceAll(string(t), "\r\n", "\n")))
+	}
+	return found, nil
 }
 
 // isWhole says whether a file is a licence text: more than a notice, and no file

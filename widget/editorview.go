@@ -77,10 +77,27 @@ func (v *editorView) fieldMessage(_ win32.HWND, msg uint32, wparam, _ uintptr, d
 		if v.wheel.turn(v.field, wparam) {
 			return 0
 		}
+	case win32.WM_KEYDOWN, win32.WM_CHAR:
+		if unseen(msg, wparam) {
+			return 0
+		}
 	case win32.WM_DESTROY:
 		v.doc.Release()
 	}
 	return def()
+}
+
+// unseen reports whether a key with Ctrl would make the rich edit insert a character that nobody sees in the
+// text: a soft hyphen or a hyphen that does not break (Ctrl+-, elsewhere "smaller"), a space that does not
+// break (Ctrl+Shift+Space) or a tab (Ctrl+I).
+func unseen(msg uint32, key uintptr) bool {
+	if !win32.KeyDown(win32.VK_CONTROL) || win32.KeyDown(win32.VK_MENU) { // AltGr is Ctrl+Alt
+		return false
+	}
+	if msg == win32.WM_CHAR {
+		return key == '\t'
+	}
+	return key == win32.VK_OEM_MINUS || key == 'I' || key == win32.VK_SPACE && win32.KeyDown(win32.VK_SHIFT)
 }
 
 // changed says that the text or its look has changed.

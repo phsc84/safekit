@@ -1,0 +1,17 @@
+=== TestExit did not end:
+reason for exit
+FAIL	example.com/fx/exit	0.866s
+    a_test.go:9: bad reason
+--- FAIL: TestBad (0.00s)
+FAIL
+main reason
+FAIL	example.com/fx/cleanup	1.868s
+    a_test.go:7: sub reason
+--- FAIL: TestParent/sub (0.00s)
+    a_test.go:7: parent reason
+--- FAIL: TestParent (0.00s)
+FAIL
+FAIL	example.com/fx/parent	1.830s
+=== TestLog did not end:
+2026/12/30 12:33:29 reason logfatal
+FAIL	example.com/fx/logfatal	5.095s

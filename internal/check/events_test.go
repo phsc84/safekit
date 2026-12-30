@@ -5,6 +5,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -81,6 +82,39 @@ func TestReadTestOfFailures(t *testing.T) {
 	}
 	if run.Coverage["example.com/fx/failtest"] != 100 {
 		t.Errorf("a failing package is measured too: %v", run.Coverage)
+	}
+}
+
+// A test that ends the whole program has no event of its own that it failed;
+// what it printed is the only reason there is.
+func TestReadTestOfACutShortRun(t *testing.T) {
+	run := readStream(t, "cut")
+	var got []string
+	for _, f := range run.Failures {
+		got = append(got, f.Title()+": "+strings.Join(f.Output, "|"))
+	}
+	slices.Sort(got)
+	want := []string{
+		"example.com/fx/cleanup TestBad:     a_test.go:9: bad reason",
+		"example.com/fx/exit: === TestExit did not end:|reason for exit",
+		"example.com/fx/logfatal: === TestLog did not end:|2026/12/30 12:33:29 reason logfatal",
+		"example.com/fx/parent TestParent/sub:     a_test.go:7: sub reason",
+		"example.com/fx/parent TestParent:     a_test.go:7: parent reason",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("failures\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+
+	// After a test that failed, another one ends the program; one of another package has ended.
+	const stream = `{"Action":"output","Package":"p","Test":"TestA","Output":"no\n"}
+{"Action":"fail","Package":"p","Test":"TestA"}
+{"Action":"output","Package":"q","Test":"TestQ","Output":"of q\n"}
+{"Action":"output","Package":"p","Test":"TestB","Output":"panic: x\n"}
+{"Action":"fail","Package":"p"}
+`
+	run, err := ReadTest(strings.NewReader(stream), &bytes.Buffer{})
+	if err != nil || len(run.Failures) != 2 || run.Failures[1].Title() != "p" || !slices.Equal(run.Failures[1].Output, []string{"=== TestB did not end:", "panic: x"}) {
+		t.Errorf("%+v, %v", run, err)
 	}
 }
 

@@ -23,7 +23,7 @@ From `docs/quality/project.json`: `targets` (the systems the static checks run f
 
 | Field | Meaning |
 |---|---|
-| `out` | folder for logs and artifacts, relative to the module root; Git must ignore it |
+| `out` | folder for logs and artifacts, inside the module root and relative to it; Git must ignore it |
 | `fuzztime` | time per fuzz target |
 | `floors` | file of the coverage floors; without it, no floors |
 | `benchmarks` | runs every benchmark once |
@@ -44,6 +44,7 @@ From `docs/quality/project.json`: `targets` (the systems the static checks run f
 | CI-6 | At the end, a summary: a line per job with `PASS`, `FAIL` or `SKIP`, the time and the failed steps, then the path of the logs. |
 | CI-7 | `gui` is part of no group; it runs only when named. |
 | CI-8 | No step changes a tracked file, except that fuzzing writes a failing input into `testdata/fuzz/`. |
+| CI-9 | A job starts with an empty folder for its logs, `<out>/<job>`. With `-out`, the runner empties only a folder that it has made itself (it puts `.made-by-ci` into it); if there is another one with files, it changes nothing and ends with 2. |
 
 ## 5. Settings file of the floors
 
@@ -61,7 +62,7 @@ Four checks at a time; each shows its output when it has ended. For every target
 
 ### 6.2 test
 
-`go test -count=1` with coverage; the console shows what `go test ./...` shows without `-v`. Then the floors (a package below its floor, or not measured, fails; one at exactly its floor passes), the benchmarks, and the total, which never fails.
+`go test -count=1` with coverage; the console shows what `go test ./...` shows without `-v`; before the output of a test that ended the whole program stands its name. Then the floors (a package below its floor, or not measured, fails; one at exactly its floor passes), the benchmarks, and the total, which never fails.
 
 ### 6.3 race
 

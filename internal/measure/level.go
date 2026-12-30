@@ -191,7 +191,9 @@ func maturity(e *Evidence, today time.Time) []Condition {
 	use := Condition{4, "Days of real use without a serious defect", fmt.Sprint(DaysInUse), "not in use", Missed}
 	since := e.RealUseSince
 	for _, d := range e.Defects {
-		since = max(since, d.Date)
+		if since != "" { // a defect does not make it be in use
+			since = max(since, d.Date)
+		}
 	}
 	if t, err := time.Parse(time.DateOnly, since); err == nil {
 		days := int(today.Sub(t).Hours() / 24)
