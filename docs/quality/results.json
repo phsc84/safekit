@@ -1,0 +1,98 @@
+{
+  "commit": "7dd79e9",
+  "date": "2026-12-30",
+  "checks": {
+    "deadcode": [],
+    "gofmt": [],
+    "govulncheck": [],
+    "staticcheck": [],
+    "tests": [],
+    "vet": []
+  },
+  "size": {
+    "files": 95,
+    "functions": 713,
+    "over": [
+      {
+        "name": "widget/tiles.go TileView.message",
+        "measure": "complexity",
+        "value": 61
+      },
+      {
+        "name": "widget/tiles.go TileView.message",
+        "measure": "lines",
+        "value": 141
+      },
+      {
+        "name": "widget/tiles_paint.go TileView.paintTile",
+        "measure": "complexity",
+        "value": 27
+      }
+    ]
+  },
+  "coverage": {
+    "cmd/ci": {
+      "statements": 1,
+      "reached": 0
+    },
+    "cmd/licences": {
+      "statements": 3,
+      "reached": 0
+    },
+    "cmd/quality": {
+      "statements": 3,
+      "reached": 0
+    },
+    "cmd/winres": {
+      "statements": 3,
+      "reached": 0
+    },
+    "guitest": {
+      "statements": 150,
+      "reached": 74
+    },
+    "internal/check": {
+      "statements": 181,
+      "reached": 178
+    },
+    "internal/ci": {
+      "statements": 363,
+      "reached": 258
+    },
+    "internal/licences": {
+      "statements": 114,
+      "reached": 102
+    },
+    "internal/measure": {
+      "statements": 435,
+      "reached": 403
+    },
+    "internal/quality": {
+      "statements": 539,
+      "reached": 168
+    },
+    "internal/winres": {
+      "statements": 205,
+      "reached": 202
+    },
+    "widget": {
+      "statements": 2168,
+      "reached": 2012
+    },
+    "win32": {
+      "statements": 1034,
+      "reached": 130
+    }
+  },
+  "profiles": null,
+  "mutation": null,
+  "sources": {
+    "internal/check": "f4c637d86ef973ce",
+    "internal/ci": "77cbb253b99d1b52",
+    "internal/licences": "fedb4b70ebe4e4e1",
+    "internal/measure": "b9e98588432ddf43",
+    "internal/quality": "4d9a91753bc0880c",
+    "widget": "137a58542a2f0995"
+  },
+  "tests": []
+}
