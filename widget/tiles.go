@@ -79,6 +79,7 @@ func (v *TileView) Set(n int, size int32, sel []int, empty string) {
 		v.st.caret, v.st.anchor = sel[0], sel[0]
 	}
 	v.st.anchor = min(v.st.anchor, n-1)
+	v.target = min(v.target, n) // of a drag, if there is one
 	v.arrange()
 	if jump {
 		v.reveal(sel[len(sel)-1])

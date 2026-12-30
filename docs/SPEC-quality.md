@@ -75,7 +75,7 @@ What the words mean:
 | `results.json` | the last measurement | the tool |
 | `REPORT.md` | level, conditions, and what is open | the tool |
 
-In `evidence.json`, a failure without a test is `""`. One that cannot happen is `"n/a: "` with the reason. The tool checks that each test it names exists, but not what the test proves; a review does that.
+In `evidence.json`, a failure without a test is `""`. One that cannot happen is `"n/a: "` with the reason. The tool checks that each test it names exists, but not what the test proves; a review does that. A review without a number of serious defects, a wrong date, or an `n/a` without a reason is an error.
 
 ## 5. Deliberate bugs (mutation testing)
 
@@ -87,6 +87,7 @@ The changes: a limit moved by one (`<` for `<=`), a condition turned around, `&&
 
 - All mutants of a package are compiled into one test program and switched on one at a time. No file of the project is changed.
 - Up to 150 mutants per package are tried. Which ones depends only on the code of the package and its tests: the same state gives the same choice, and any change gives a new one. Otherwise tests written for the mutants of one choice would raise the number without saying anything about the others. A package counts by its number of mutants. A result of fewer (`-n`) counts as missing.
+- Only the files built for the system the mutants run on are changed. Files for another system count only when the mutants run there.
 - Each mutant runs only the tests that reach it. One that no test reaches counts as not noticed.
 - Each test must pass alone without a mutant, before and after the run, also several at once. Otherwise the package has no result.
 - A result belongs to one state of a package. If a Go file in it changes, tests and their `testdata` included, the result is out of date.

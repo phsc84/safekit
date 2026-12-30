@@ -32,7 +32,7 @@ func ParseFloors(r io.Reader) (Floors, error) {
 			return nil, fmt.Errorf("floors line %d: want a package and a number, got %q", n, line)
 		}
 		v, err := strconv.ParseFloat(fields[1], 64)
-		if err != nil || v < 0 || v > 100 {
+		if err != nil || !(v >= 0 && v <= 100) { // NaN is neither, and no package is below it
 			return nil, fmt.Errorf("floors line %d: %q is not a percentage", n, fields[1])
 		}
 		if _, dup := floors[fields[0]]; dup {

@@ -406,3 +406,11 @@ func TestTilesPaintAndHover(t *testing.T) {
 		t.Errorf("without tiles: opened %v, or the text is missing", empty.opened)
 	}
 }
+
+// A page much wider than high has less than a pixel of height; it is drawn all the same.
+func TestFlatPage(t *testing.T) {
+	v, pics, _ := newPages(t, 1)
+	pics.Set(0, twoColors(1000, 1))
+	v.Refresh()
+	expect(t, "the page", render(t, v.HWND(), 220, 300)(30, v.gap()), RGB(200, 0, 0))
+}

@@ -191,6 +191,17 @@ func TestTilesDragBegins(t *testing.T) {
 	if !slices.Equal(w.moved, []int{0}) {
 		t.Errorf("moved to %v, want before the first", w.moved)
 	}
+	// Tiles go while one is dragged: it can only get behind the last one that is left.
+	w.moved = nil
+	w.send(win32.WM_LBUTTONDOWN, 0, at(x, y))
+	w.send(win32.WM_MOUSEMOVE, 0, at(419, 319))
+	all, far := w.st.n, w.target
+	w.Set(1, 100, nil, "")
+	w.send(win32.WM_LBUTTONUP, 0, at(419, 319))
+	if far <= 1 || !slices.Equal(w.moved, []int{1}) {
+		t.Errorf("the target was %d, moved to %v", far, w.moved)
+	}
+	w.Set(all, 100, nil, "")
 	w.OnMove = nil
 	w.send(win32.WM_LBUTTONDOWN, 0, at(x, y))
 	w.send(win32.WM_MOUSEMOVE, 0, at(1, 1))

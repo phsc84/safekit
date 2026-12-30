@@ -353,6 +353,16 @@ func TestClearCopyWaitsForTheClipboard(t *testing.T) {
 	}
 }
 
+// Bytes that would be pasted as something else are refused, and what is on the clipboard stays.
+func TestCopyRefusesWhatIsNoText(t *testing.T) {
+	before := Sequence()
+	for _, secret := range []string{"a\xffb", "a\x00b", "\x00"} {
+		if seq, err := Copy(0, []byte(secret)); err == nil || seq != 0 || Sequence() != before {
+			t.Errorf("%q was copied", secret)
+		}
+	}
+}
+
 func TestLastErr(t *testing.T) {
 	if got := lastErr("F", windows.Errno(0)).Error(); got != "F failed" {
 		t.Error(got)

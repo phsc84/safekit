@@ -27,7 +27,7 @@ The tool runs in the root of the project.
 | LI-1 | `go tool licences check` fails when a module that is in one of the programs isn't in `THIRD_PARTY_LICENSES`, or when one is listed that is in none. It names each. The job `static` runs this check ([SPEC-ci.md](SPEC-ci.md) 6.1). |
 | LI-2 | A line of a module begins with the path of the module as in `go.mod` (`golang.org/x/sys`), without spaces before it, followed by its licence. Everything else in the list is text. |
 | LI-3 | `go tool licences write FILE` writes the licence and notice files of Go itself and of every module in the programs. The texts come from the module cache, so they are those of the versions built. |
-| LI-4 | A module without a licence file is an error; a notice alone, an empty file, or a source file such as `license.go` is not enough. |
+| LI-4 | A module without a licence file is an error; a notice alone, an empty file, or a source file such as `license.go` is not enough (it is written all the same, if there is a licence too). |
 | LI-5 | Tools for development and modules only tests use are not in a program, so they don't count. |
 
 Code of others that is not a Go module (WebAssembly modules, word lists) is the project's own matter: it is in the text of its list, and its build script adds the licence.

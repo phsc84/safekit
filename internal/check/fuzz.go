@@ -15,7 +15,7 @@ type FuzzTarget struct {
 	Name    string
 }
 
-var fuzzName = regexp.MustCompile(`^Fuzz[A-Za-z0-9_]*$`)
+var fuzzName = regexp.MustCompile(`^Fuzz[\p{L}\p{Nd}_]*$`)
 
 // FuzzTargets reads the go test -list '^Fuzz' -json stream from r and
 // returns the targets in the order listed (SPEC-ci 6.4).

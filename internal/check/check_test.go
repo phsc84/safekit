@@ -17,11 +17,13 @@ func TestParseFloors(t *testing.T) {
 		t.Fatalf("floors %v, %v", floors, err)
 	}
 	for name, text := range map[string]string{
-		"one field":   "internal/fsx\n",
-		"no number":   "internal/fsx ninety\n",
-		"over 100":    "internal/fsx 101\n",
-		"three words": "internal/fsx 90 extra\n",
-		"duplicate":   "internal/fsx 90\ninternal/fsx 91\n",
+		"one field":    "internal/fsx\n",
+		"no number":    "internal/fsx ninety\n",
+		"over 100":     "internal/fsx 101\n",
+		"below 0":      "internal/fsx -1\n",
+		"not a number": "internal/fsx NaN\n",
+		"three words":  "internal/fsx 90 extra\n",
+		"duplicate":    "internal/fsx 90\ninternal/fsx 91\n",
 	} {
 		if _, err := ParseFloors(strings.NewReader(text)); err == nil {
 			t.Errorf("%s: expected an error", name)
@@ -88,6 +90,10 @@ func TestFuzzTargets(t *testing.T) {
 	want := []FuzzTarget{{"example.com/fx/fuzzy", "FuzzOne"}, {"example.com/fx/fuzzy", "FuzzTwo"}}
 	if err != nil || !reflect.DeepEqual(targets, want) {
 		t.Fatalf("targets %v, %v; want %v (the ok lines and the package without targets are no targets)", targets, err, want)
+	}
+	other := `{"Action":"output","Package":"p","Output":"FuzzGröße2\n"}`
+	if targets, err := FuzzTargets(strings.NewReader(other)); err != nil || len(targets) != 1 || targets[0].Name != "FuzzGröße2" {
+		t.Errorf("a name with other letters: %v, %v", targets, err)
 	}
 	if _, err := FuzzTargets(strings.NewReader("FuzzOne\n")); err == nil {
 		t.Fatal("expected an error for text that is not an event")

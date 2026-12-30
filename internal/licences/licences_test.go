@@ -26,9 +26,10 @@ func TestTexts(t *testing.T) {
 	}
 	a := mod("a", "LICENSE.md", "text A\r\nmore")
 	mod("a", "NOTICE", "notice A")
+	mod("a", "LICENSE.csv", "list A")
 	b, err := texts([]module{a, mod("b", "copying", "text B")})
 	if s := string(b); err != nil || !strings.Contains(s, "a v1: LICENSE.md\n================\n\ntext A\nmore") ||
-		!strings.Contains(s, "notice A") || !strings.Contains(s, "text B") {
+		!strings.Contains(s, "notice A") || !strings.Contains(s, "list A") || !strings.Contains(s, "text B") {
 		t.Errorf("%s, %v", b, err)
 	}
 	for name, m := range map[string]module{"no licence": mod("c", "README", "x"), "only a notice": mod("d", "NOTICE", "x"),

@@ -57,6 +57,7 @@ No operation changes files of the user: the toolkit reads, writes and deletes no
 |---|---|---|---|
 | 2026-12-30 | first full review, all code and documents | 5 | text editor changed characters; secret stayed on a busy clipboard; files with odd names not measured; failed deadcode hid findings; mutants that did not start counted as noticed |
 | 2026-12-30 | second full review, all code and documents | 4 | dead functions in files for one system were not reported; functions in package variables were not measured and not changed by mutants; license.go or an empty LICENSE counted as a licence; coverage from an older state of the code was mixed in |
+| 2026-12-30 | third full review, all code and documents | 4 | incomplete targets, reviews and dates were accepted and counted as good; older coverage of files for another system was still mixed in; a floor of NaN always passed; fuzz targets with other letters in their name never ran |
 
 ## Mutants no test noticed
 

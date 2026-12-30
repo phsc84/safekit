@@ -3,10 +3,12 @@
 package secret
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"syscall"
 	"time"
+	"unicode/utf8"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -50,6 +52,9 @@ func CopyText(owner windows.HWND, text string) error {
 // has replaced it already, so there is nothing to clear. With an error, it has
 // put nothing there.
 func Copy(owner windows.HWND, secret []byte) (uint32, error) {
+	if !utf8.Valid(secret) || bytes.IndexByte(secret, 0) >= 0 {
+		return 0, errNoText
+	}
 	u := toUTF16(secret)
 	defer clear(u)
 	if err := copyUTF16(owner, u, true); err != nil {
@@ -57,6 +62,10 @@ func Copy(owner windows.HWND, secret []byte) (uint32, error) {
 	}
 	return sequenceOf(owner), nil
 }
+
+// errNoText is Copy's error for bytes that would be pasted as something else: no
+// UTF-8, or with a NUL, which ends the text on the clipboard.
+var errNoText = errors.New("the secret is no text")
 
 // sequenceOf returns the clipboard's sequence number while owner is the last
 // that wrote to it, else 0. The number is read first: if another program
@@ -128,7 +137,9 @@ func copyUTF16(owner windows.HWND, u []uint16, secret bool) (err error) {
 		return err
 	}
 	defer procCloseClipboard.Call()
-	procEmptyClipboard.Call()
+	if r, _, err := procEmptyClipboard.Call(); r == 0 { // owner would not be the owner of what follows
+		return lastErr("EmptyClipboard", err)
+	}
 	defer func() {
 		if err != nil {
 			procEmptyClipboard.Call()

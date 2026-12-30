@@ -337,13 +337,14 @@ func (r *repo) coverage(others map[string]string) error {
 
 	all := measure.Profile{}
 	r.results.Profiles = nil
-	files := map[string]string{"": profile}
+	files := []string{profile}
 	for name, file := range others {
-		files[name] = file
+		files = append(files, file)
 		r.results.Profiles = append(r.results.Profiles, name)
 	}
 	slices.Sort(r.results.Profiles)
-	for _, file := range files {
+	var own []string // the files of this system: Read compares the others with them
+	for i, file := range files {
 		f, err := os.Open(file)
 		if err != nil {
 			return err
@@ -353,10 +354,17 @@ func (r *repo) coverage(others map[string]string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", file, err)
 		}
+		if i == 0 {
+			own = all.Files(r.module)
+		}
 	}
 	for _, file := range all.Files(r.module) {
-		if _, err := os.Stat(filepath.Join(r.root, filepath.FromSlash(file))); err != nil {
-			return fmt.Errorf("a coverage profile is from another state of the code: %w", err)
+		if slices.Contains(own, file) {
+			continue
+		}
+		now, err := output(r.root, nil, "go", "tool", "cover", "-mode=set", "-var=X", filepath.FromSlash(file))
+		if err != nil || !all.Same(r.module, file, now) {
+			return fmt.Errorf("the coverage profile with %s is from another state of the code", file)
 		}
 	}
 	r.results.Coverage = all.Packages(r.module)
