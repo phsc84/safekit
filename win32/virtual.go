@@ -30,33 +30,12 @@ func ListDispInfoOf(hdr *NMHdr) *NMLVDispInfo { return (*NMLVDispInfo)(unsafe.Po
 
 // Cell returns the row and column that is asked for; ok is false if it isn't about a text.
 func (d *NMLVDispInfo) Cell() (row, col int, ok bool) {
-	return int(d.Item.Item), int(d.Item.SubItem), d.Item.Mask&LVIF_TEXT != 0 && d.Item.Text != nil && d.Item.TextMax > 0
+	return int(d.Item.Item), int(d.Item.SubItem), d.Item.Mask&LVIF_TEXT != 0 && d.Item.Text != nil && d.Item.TextMax > 1
 }
 
-// SetText writes text into the list's buffer; a longer one is cut off, the list shows no more anyway.
+// SetText writes text into the list's buffer, cut off as with ListInsertItem.
 func (d *NMLVDispInfo) SetText(text string) {
-	buf := unsafe.Slice(d.Item.Text, d.Item.TextMax)
-	n := 0
-	for _, r := range text {
-		if r == 0 {
-			r = '␀'
-		}
-		size := 1
-		if r > 0xFFFF {
-			size = 2
-		}
-		if n+size >= len(buf) {
-			break
-		}
-		if size == 2 {
-			r -= 0x10000
-			buf[n], buf[n+1] = uint16(0xD800+r>>10), uint16(0xDC00+r&0x3FF)
-		} else {
-			buf[n] = uint16(r)
-		}
-		n += size
-	}
-	buf[n] = 0
+	copy(unsafe.Slice(d.Item.Text, d.Item.TextMax), cutText(utf16Of(text), min(int(d.Item.TextMax), cellRoom)))
 }
 
 // ListSetCount tells a list with LVS_OWNERDATA how many rows there are.

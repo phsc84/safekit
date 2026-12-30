@@ -79,7 +79,7 @@ func AppendRichText(hwnd HWND, rtf string) {
 	var sel charRange
 	end := charRange{Min: -1, Max: -1}
 	st := SetTextEx{Flags: ST_SELECTION, Codepage: CP_UTF8}
-	b := append([]byte(rtf), 0)
+	b := richText(rtf)
 	SendMessage(hwnd, WM_SETREDRAW, 0, 0)
 	SendMessage(hwnd, EM_EXGETSEL, 0, uintptr(unsafe.Pointer(&sel)))
 	SendMessage(hwnd, EM_EXSETSEL, 0, uintptr(unsafe.Pointer(&end)))

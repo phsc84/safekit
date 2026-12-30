@@ -6,7 +6,6 @@ package win32
 
 import (
 	"fmt"
-	"strings"
 	"syscall"
 	"unsafe"
 
@@ -204,6 +203,7 @@ var (
 	procSetWindowPos             = user32.NewProc("SetWindowPos")
 	procGetClientRect            = user32.NewProc("GetClientRect")
 	procSetWindowTextW           = user32.NewProc("SetWindowTextW")
+	procGetWindowTextLengthW     = user32.NewProc("GetWindowTextLengthW")
 	procEnableWindow             = user32.NewProc("EnableWindow")
 	procSetFocus                 = user32.NewProc("SetFocus")
 	procLoadCursorW              = user32.NewProc("LoadCursorW")
@@ -232,15 +232,6 @@ func lastErr(fn string, err error) error {
 		return fmt.Errorf("%s failed", fn)
 	}
 	return fmt.Errorf("%s failed: %w", fn, err)
-}
-
-// UTF16 converts s for a Windows call. A NUL would end the text there, so it
-// becomes the sign for it, ␀.
-func UTF16(s string) *uint16 { return &utf16Of(s)[0] }
-
-// utf16Of is UTF16 with the length; the NUL at the end is part of it.
-func utf16Of(s string) []uint16 {
-	return windows.StringToUTF16(strings.ReplaceAll(s, "\x00", "␀"))
 }
 
 // ModuleHandle returns the handle of the executable.
@@ -280,14 +271,21 @@ func RegisterClass(wc *WndClassEx) error {
 	return nil
 }
 
-// CreateWindow creates a window or control.
+// CreateWindow creates a window or control. Its text is cut off as with SetText.
 func CreateWindow(exStyle uint32, class, title string, style uint32, x, y, w, h int32, parent HWND, id uintptr) (HWND, error) {
+	text, first := utf16Of(title), []uint16{0}
+	if len(text) <= longestTitle {
+		first = text
+	}
 	r, _, err := procCreateWindowExW.Call(
-		uintptr(exStyle), uintptr(unsafe.Pointer(UTF16(class))), uintptr(unsafe.Pointer(UTF16(title))),
+		uintptr(exStyle), uintptr(unsafe.Pointer(UTF16(class))), uintptr(unsafe.Pointer(&first[0])),
 		uintptr(style), uintptr(x), uintptr(y), uintptr(w), uintptr(h),
 		uintptr(parent), id, uintptr(ModuleHandle()), 0)
 	if r == 0 {
 		return 0, lastErr("CreateWindowExW("+class+")", err)
+	}
+	if len(text) > longestTitle {
+		setText(HWND(r), text)
 	}
 	return HWND(r), nil
 }
@@ -370,11 +368,6 @@ func ClientRect(hwnd HWND) Rect {
 	return r
 }
 
-// SetText sets the text of a window or control.
-func SetText(hwnd HWND, text string) {
-	procSetWindowTextW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(UTF16(text))))
-}
-
 // Enable enables or disables a window.
 func Enable(hwnd HWND, enabled bool) {
 	var b uintptr
@@ -423,13 +416,6 @@ func MessageBox(hwnd HWND, text, caption string, flags uint32) {
 // ShellOpen opens a file or folder with its default application.
 func ShellOpen(hwnd HWND, path string) error {
 	return windows.ShellExecute(windows.Handle(hwnd), UTF16("open"), UTF16(path), nil, nil, SW_SHOWNORMAL)
-}
-
-// SetRichText sets the content of a rich edit control from RTF (UTF-8).
-func SetRichText(hwnd HWND, rtf string) {
-	st := SetTextEx{Flags: ST_DEFAULT, Codepage: CP_UTF8}
-	b := append([]byte(rtf), 0)
-	SendMessage(hwnd, EM_SETTEXTEX, uintptr(unsafe.Pointer(&st)), uintptr(unsafe.Pointer(&b[0])))
 }
 
 // LoWord returns the low 16 bits of v.

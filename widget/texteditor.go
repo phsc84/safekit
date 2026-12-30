@@ -84,7 +84,10 @@ func NewTextEditor(t *Theme, parent win32.HWND, o EditorOptions) (*TextEditor, e
 	win32.SetAccessibleName(e.field, o.Name)
 	e.pos = p.Paragraph("Line 1, column 1", TextSmall, t.Palette.TextSecondary)
 	e.state = p.add(child{style: TextSmall, color: t.Palette.Warning, styled: true}, "STATIC", "", win32.SS_NOPREFIX|win32.SS_RIGHT, 0)
-	if e.view, err = newEditorView(t, p, e.field, o.Syntax); err != nil {
+	if err = p.Err(); err == nil {
+		e.view, err = newEditorView(t, p, e.field, o.Syntax)
+	}
+	if err != nil {
 		p.Destroy()
 		return nil, err
 	}
@@ -256,7 +259,7 @@ func (e *TextEditor) Key(vk uintptr) bool {
 	switch {
 	case ctrl && vk == 'F':
 		win32.SetFocus(e.find)
-		win32.SetSelection(e.find, 0, 0xFFFF)
+		win32.SetSelection(e.find, 0, -1)
 	case vk == win32.VK_F3, vk == win32.VK_RETURN && at == e.find:
 		e.Search(shift)
 	case vk == win32.VK_ESCAPE && at == e.find:

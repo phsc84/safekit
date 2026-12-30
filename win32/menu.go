@@ -41,7 +41,8 @@ const (
 	IDC_SIZENS     = 32645
 )
 
-// MenuItem is an entry of a context menu; Text "" is a separator.
+// MenuItem is an entry of a context menu; Text "" is a separator. In Text, & marks the access key and a tab moves
+// what follows to the right: the program escapes what it did not write itself (&&).
 type MenuItem struct {
 	ID       uint16
 	Text     string

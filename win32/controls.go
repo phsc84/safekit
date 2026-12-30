@@ -135,7 +135,7 @@ const (
 	tdfPositionRelativeToWnd = 0x1000
 )
 
-// TaskButton is a custom task dialog button.
+// TaskButton is a custom task dialog button; & marks its access key.
 type TaskButton struct {
 	ID   int32
 	Text string

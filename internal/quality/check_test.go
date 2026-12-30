@@ -129,6 +129,7 @@ func TestCheckStopsWhenItCannotMeasure(t *testing.T) {
 		"critical is missing":  {files: map[string]string{"docs/quality/project.json": strings.Replace(projectJSON, `["a"]`, `["gone"]`, 1)}, want: "no Go files"},
 		"tool without version": {files: map[string]string{"docs/quality/project.json": strings.Replace(projectJSON, `"staticcheck": "go tool"`, `"staticcheck": "ex.org/x"`, 1)}, want: "no version"},
 		"profile without name": {args: []string{"-profile", "gone"}, want: "NAME=FILE"},
+		"profile twice":        {args: []string{"-profile", "mac=x", "-profile", "mac=y"}, want: "mac has two files"},
 		"argument":             {args: []string{"x"}, want: "unexpected argument"},
 	} {
 		t.Run(name, func(t *testing.T) {

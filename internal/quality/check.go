@@ -30,6 +30,9 @@ func checkAll(args []string) error {
 			if !ok {
 				return errors.New("want NAME=FILE")
 			}
+			if profiles[name] != "" {
+				return fmt.Errorf("%s has two files", name)
+			}
 			abs, err := filepath.Abs(file)
 			profiles[name] = abs
 			return err

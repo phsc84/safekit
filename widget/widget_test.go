@@ -4,6 +4,7 @@ package widget
 
 import (
 	"runtime"
+	"strings"
 	"testing"
 	"unsafe"
 
@@ -90,6 +91,27 @@ func TestPanelPaintsACard(t *testing.T) {
 	expect(t, "outside the rounded corner", px(0, 0), outer)
 	expect(t, "inside", px(100, 50), Light.Surface)
 	expect(t, "border", px(100, 0), Light.Lines)
+}
+
+// A control that is missing does not stay unnoticed.
+func TestPanelKeepsTheErrorOfAControl(t *testing.T) {
+	th, host := testTheme(t)
+	p, err := NewPanel(th, host, 0, PanelStyle{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if long := strings.Repeat("a", 100_000); win32.Text(p.Quote(long, TextBody, 0)) != long || p.Err() != nil {
+		t.Errorf("a long text: %v", p.Err())
+	}
+	if h := p.add(child{}, "NoSuchClass", "", 0, 0); h != 0 || p.Err() == nil {
+		t.Errorf("a control that cannot be created: %v, %v", h, p.Err())
+	}
+	first := p.Err()
+	p.add(child{}, "NeitherThis", "", 0, 0)
+	p.Label("b", TextBody, 0)
+	if p.Err() != first {
+		t.Errorf("the first error is gone: %v", p.Err())
+	}
 }
 
 func TestPanelPassesClicksAndLinks(t *testing.T) {
