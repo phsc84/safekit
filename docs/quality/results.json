@@ -1,5 +1,5 @@
 {
-  "commit": "1137192",
+  "commit": "d1301fa",
   "date": "2026-12-30",
   "checks": {
     "deadcode": [],
@@ -101,7 +101,7 @@
     "internal/measure": "b9e98588432ddf43",
     "internal/quality": "22d9b488bac5b170",
     "internal/secret": "ae76ad5936148b9b",
-    "widget": "137a58542a2f0995"
+    "widget": "b3be2f4f8e6f447b"
   },
   "tests": []
 }

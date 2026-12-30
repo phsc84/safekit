@@ -2,7 +2,7 @@
 
 Written by `go tool quality` from the files beside it; do not edit it. [SPEC-quality.md](../SPEC-quality.md) says what the measures and levels mean.
 
-**Level 2 (Maintainable).** The goal is level 3. Measured 2026-12-30 at `1137192`.
+**Level 2 (Maintainable).** The goal is level 3. Measured 2026-12-30 at `d1301fa`.
 
 ## Conditions
 
