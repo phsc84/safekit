@@ -21,7 +21,7 @@ Not here: code that writes, moves or deletes files of the user. Each program has
 ## Use in a project
 
 ```powershell
-go get -tool github.com/phsc84/safekit/cmd/ci@v0.7.1 github.com/phsc84/safekit/cmd/quality@v0.7.1 github.com/phsc84/safekit/cmd/winres@v0.7.1 github.com/phsc84/safekit/cmd/licences@v0.7.1
+go get -tool github.com/phsc84/safekit/cmd/ci@v1.0.0 github.com/phsc84/safekit/cmd/quality@v1.0.0 github.com/phsc84/safekit/cmd/winres@v1.0.0 github.com/phsc84/safekit/cmd/licences@v1.0.0
 go tool ci fast
 go tool quality guard
 ```
@@ -32,7 +32,7 @@ The project needs `scripts/ci/ci.json`, `scripts/licences.json` (for a program) 
 
 1. Branch and pull request into `main`; the checks are `go run ./cmd/ci fast`, on GitHub also `race`. GitHub merges only when `static`, `test` and `race` are green, and refuses to move or delete a `v*` tag. These rules are in `.github/rulesets`; to change one, edit the file and run `scripts\apply-rulesets.ps1`.
 2. To try a change in a program before a release, add a workspace in the program's folder, which Git must not get: `go work init . ..\safekit`. Never put a `go.work` in the folder above the repositories, where it counts for all of them.
-3. Release: an annotated tag `vX.Y.Z` on `main`. A published version can never be changed or used again, because Go's module proxy keeps it; a mistake gets the next number. Then update the programs: `go get -tool ...@vX.Y.Z`.
+3. Release: complete the version in [CHANGELOG.md](CHANGELOG.md), write `release-notes/X.Y.Z.md` from it, and raise the version in the command above. After the merge: an annotated tag `vX.Y.Z` on `main`, and `gh release create vX.Y.Z --verify-tag --title "safekit X.Y.Z" --notes-file release-notes/X.Y.Z.md`. A published version can never be changed or used again, because Go's module proxy keeps it; a mistake gets the next number. Then update the programs: `go get -tool ...@vX.Y.Z`.
 
 How good the code has to be, and how that is measured: [docs/SPEC-quality.md](docs/SPEC-quality.md); the current state is in [docs/quality/REPORT.md](docs/quality/REPORT.md). `go run ./cmd/quality check` measures again.
 
