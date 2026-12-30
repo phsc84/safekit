@@ -30,6 +30,7 @@ func TestConfigRefusesWhatItCannotUse(t *testing.T) {
 		"unknown field":   `{"out": "o", "fuzztime": "30s", "fuzz": true}`,
 		"no out":          `{"fuzztime": "30s"}`,
 		"no fuzztime":     `{"out": "o"}`,
+		"no time":         `{"out": "o", "fuzztime": "0s"}`,
 		"fuzztime":        `{"out": "o", "fuzztime": "long"}`,
 		"step of no job":  `{"out": "o", "fuzztime": "30s", "steps": [{"job": "lint", "name": "n", "run": ["go"]}]}`,
 		"step, no name":   `{"out": "o", "fuzztime": "30s", "steps": [{"job": "gui", "run": ["go"]}]}`,
@@ -68,7 +69,7 @@ func TestOwnSteps(t *testing.T) {
 	if res := r.job("gui"); res.Status != check.Fail || !slices.Equal(res.Failed, []string{"bad"}) {
 		t.Errorf("a step that fails: %+v", res)
 	}
-	r.config.Steps = nil
+	r.config.Steps = []ownStep{{Job: "race", Name: "other job", Run: []string{"go", "version"}}}
 	if res := r.job("gui"); res.Status != check.Skip || res.Reason == "" {
 		t.Errorf("no step for the window: %+v", res)
 	}
@@ -94,9 +95,13 @@ func TestTheTestJob(t *testing.T) {
 	if res := r.job("test"); !slices.Equal(res.Failed, []string{"floors", "benchmarks"}) {
 		t.Errorf("with a floor above the coverage and a benchmark that fails: %+v", res)
 	}
+	if out := testproject.Printed(t); !strings.Contains(out, "FAIL") || !strings.Contains(out, "total:") || !slices.ContainsFunc(r.failures, func(a check.Annotation) bool { return a.Title == "coverage floor" && strings.Contains(out, a.Message) }) {
+		t.Errorf("annotations %+v, printed\n%s", r.failures, out)
+	}
 }
 
 func TestDeadcode(t *testing.T) {
+	project(t, nil)
 	r := &runner{project: measure.Project{Support: []string{"internal/testutil"}}}
 	line := func(file, name string) string { return file + ":1:2: unreachable func: " + name + "\r\n" }
 	windows := &task{out: line(`a\a.go`, "Nobody") + line(`a\w_windows.go`, "OnlyWindows")}
@@ -104,6 +109,9 @@ func TestDeadcode(t *testing.T) {
 	if r.deadcode([]*task{windows, darwin}, nil) || !strings.Contains(r.failures[0].Message, "a/a.go Nobody") ||
 		strings.Contains(r.failures[0].Message, "OnlyWindows") {
 		t.Errorf("unreachable on every system only: %+v", r.failures)
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, "functions nothing calls:\na/a.go Nobody\n") {
+		t.Errorf("printed %q", out)
 	}
 	r.failures = nil
 	without := &task{out: line(`a\a.go`, "ForTests") + line(`internal\testutil\x.go`, "Fixture")}
@@ -113,8 +121,12 @@ func TestDeadcode(t *testing.T) {
 	if !r.deadcode([]*task{{}}, nil) {
 		t.Error("nothing found")
 	}
+	testproject.Printed(t)
 	if r.deadcode([]*task{{err: os.ErrPermission}}, nil) {
 		t.Error("a run that failed counts as good")
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, "did not run through") {
+		t.Errorf("printed %q", out)
 	}
 }
 
@@ -154,6 +166,12 @@ func TestTheFuzzJob(t *testing.T) {
 	}
 	if res := r.job("fuzz"); !slices.Equal(res.Failed, []string{"fuzz"}) || len(res.Notes) != 1 || !strings.Contains(res.Notes[0], "FuzzBad") {
 		t.Errorf("%+v", res)
+	}
+	if !slices.ContainsFunc(r.failures, func(a check.Annotation) bool { return a.Title == "fuzz FuzzBad" && strings.Contains(a.Message, "FAIL") }) {
+		t.Errorf("annotations: %+v", r.failures)
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, "FuzzBad (ex.org/m/a)\nFuzzGood (ex.org/m/a)\n") || !strings.Contains(out, "\n== FuzzGood (ex.org/m/a)\n") {
+		t.Errorf("printed\n%s", out)
 	}
 	if log, err := os.ReadFile(filepath.Join(root, "sandbox", "ci", "fuzz", "fuzz.log")); err != nil || !strings.Contains(string(log), "== FuzzGood") {
 		t.Errorf("the target after the one that failed did not run: %v", err)
