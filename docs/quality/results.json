@@ -1,5 +1,5 @@
 {
-  "commit": "13fd018",
+  "commit": "ee3346f",
   "date": "2026-12-30",
   "checks": {
     "deadcode": [],
@@ -233,39 +233,32 @@
       ]
     },
     "widget": {
-      "source": "1cbd8074345e27b1",
+      "source": "aae8385b53e9d912",
       "total": 1901,
       "tried": 150,
-      "killed": 122,
+      "killed": 129,
       "survived": [
-        "bitmap.go:101 Fit: w <= 0 || h <= 0 || r.Width() <= 0 || r.Height() <= 0 with &&",
-        "bitmap.go:108 Fit: without fw, fh = max(fw, 1), max(fh, 1)",
-        "editorchange.go:142 wayBack: i > 0 with >=",
-        "editorfind.go:116 TextEditor.placeFind: without width = max(width, 0)",
-        "editorfind.go:63 TextEditor.Search: without e.view.read()",
-        "editorview.go:144 editorView.color: seen.from >= v.colored.from with >",
-        "editorview.go:162 editorView.spans: end > at with >=",
-        "editorview.go:183 editorView.spans: without tokensTo(at, from)",
-        "editorview.go:184 editorView.spans: not (from > at)",
-        "editorview.go:252 editorView.paintMarks: without fill(hdc, win32.Rect{Left: r.Left, Top: top, Right: r.Right, Bottom...",
+        "button.go:54 paintButtonBuffered: not (r.Width() <= 0)",
+        "button.go:63 paintButtonBuffered: without paintButton(t, hwnd, mem, r, back, primary)",
+        "editorchange.go:104 matchMiddle: d <= limit with <",
+        "editorchange.go:127 wayBack: d >= 0 with >",
+        "editorview.go:185 editorView.spans: without back = append(back, win32.ColorSpan{From: at, To: from, Color: win3...",
         "editorview.go:263 editorView.tip: without v.read()",
-        "editorview.go:55 newEditorView: return nil for the error err (no test gets there)",
-        "header.go:24 StyleListHeader: msg == win32.WM_CONTEXTMENU && win32.HWND(wparam) == header with ||",
-        "header.go:55 StyleListHeader: client.Left < client.Right with <=",
-        "pages.go:146 PageView.scrollTo: without win32.SetVScroll(v.hwnd, total, r.Height(), oy)",
-        "pages.go:288 PageView.message: without win32.Invalidate(hwnd)",
-        "pages.go:344 PageView.scrollBar: without y = win32.VScrollTrack(hwnd) (no test gets there)",
-        "panel.go:174 Panel.Destroy: not (p.brush != 0)",
-        "panel.go:193 Panel.backBrush: not (p.brush == 0)",
-        "syntax.go:97 scanner.literal: n <= longest with <",
-        "texteditor.go:268 TextEditor.Key: vk == win32.VK_TAB && at == e.field with ||",
-        "tilenav.go:101 dropIndex: y < r.top with <=",
+        "expander.go:120 Expander.message: without e.keyboard = false",
+        "expander.go:127 Expander.message: without win32.TrackMouseLeave(hwnd)",
+        "fonts.go:62 Fonts.Close: without f.handles[i] = 0",
+        "panel.go:247 Panel.message: not (p.brush != 0)",
+        "panel.go:419 Panel.SetBack: without p.brush = 0",
+        "sidebar.go:161 Sidebar.end: i >= 0 && i < len(s.items) with ||",
+        "splitter.go:59 Splitter.message: without pt = win32.ScreenToClient(win32.Parent(hwnd), pt)",
+        "syntax.go:97 scanner.literal: n > 0 && n <= longest with ||",
+        "texteditor.go:137 TextEditor.Restyle: without e.panel.Restyle()",
         "tilenav.go:104 dropIndex: at(i+1).top > r.top+1 with >=",
-        "tiles.go:235 TileView.message: wparam == win32.VK_ESCAPE && v.drag with ||",
-        "tiles.go:306 TileView.message: without v.aim(at) (no test gets there)",
-        "tiles.go:320 TileView.message: without v.pressed = false",
-        "trail.go:181 ProgressBar.Set: without win32.SendMessage(p.hwnd, win32.PBM_SETMARQUEE, 1, 30)",
-        "window.go:103 create: without controls[hwnd] = c"
+        "tiles.go:304 TileView.message: not (at.Y < near) (no test gets there)",
+        "tiles.go:327 TileView.message: without v.hover = -1",
+        "tiles.go:98 TileView.Visible: r.Height() <= 0 with <",
+        "window.go:109 wndProc: not (creating != nil)",
+        "window.go:170 roundRect: without win32.SelectObject(hdc, oldPen)"
       ]
     }
   },
@@ -276,7 +269,7 @@
     "internal/measure": "e28e893540b54459",
     "internal/quality": "963b25359d61d66a",
     "internal/secret": "a2ac4f97f2b3c4cc",
-    "widget": "1cbd8074345e27b1"
+    "widget": "aae8385b53e9d912"
   },
   "tests": []
 }
