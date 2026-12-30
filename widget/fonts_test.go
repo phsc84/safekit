@@ -37,6 +37,15 @@ func TestFontsAtEveryDPI(t *testing.T) {
 	}
 }
 
+// A tab goes to the next place for one, as in a Paragraph: it needs more than a space.
+func TestMeasureWrappedWithTabs(t *testing.T) {
+	th, _ := testTheme(t)
+	line := th.Fonts.MeasureWrapped("a", TextBody, 150)
+	if got := th.Fonts.MeasureWrapped("a\tb\tc\td\te\tf\tg", TextBody, 150); got != 3*line {
+		t.Errorf("the height is %d, want 3 lines of %d", got, line)
+	}
+}
+
 func TestMeasureWrappedGrowsWithTheText(t *testing.T) {
 	th, _ := testTheme(t)
 	one := th.Fonts.MeasureWrapped("Short.", TextBody, 300)

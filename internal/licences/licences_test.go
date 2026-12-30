@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -32,7 +33,23 @@ func TestTexts(t *testing.T) {
 		!strings.Contains(s, "notice A") || !strings.Contains(s, "list A") || !strings.Contains(s, "text B") {
 		t.Errorf("%s, %v", b, err)
 	}
-	for name, m := range map[string]module{"no licence": mod("c", "README", "x"), "only a notice": mod("d", "NOTICE", "x"),
+	// Other names, and a folder of licences, which also has a program.
+	for _, file := range []string{"COPYRIGHT", "third-party-notices.txt", "LICENSES/MIT.txt", "LICENSES/list.go", "add-license.sh"} {
+		mod("g", file, "text of "+file)
+	}
+	g := mod("g", "MIT-LICENSE.txt", "text G")
+	g.folders = []string{filepath.Join(g.Dir, "LICENSES")}
+	b, err = texts([]module{g, mod("h", "LICENSES/others/BSD", "text H"), mod("i", "UNLICENSE", "text I")})
+	var titles []string
+	for line := range strings.Lines(string(b)) {
+		if name, ok := strings.CutPrefix(line, "g v1: "); ok {
+			titles = append(titles, strings.TrimSpace(name))
+		}
+	}
+	if err != nil || !slices.Equal(titles, []string{"COPYRIGHT", "LICENSES/MIT.txt", "MIT-LICENSE.txt", "third-party-notices.txt"}) || !strings.Contains(string(b), "text H") {
+		t.Errorf("%q, %v", titles, err)
+	}
+	for name, m := range map[string]module{"only a copyright": mod("j", "COPYRIGHT", "x"), "only those of others": mod("k", "THIRD_PARTY_LICENSES", "x"), "no licence": mod("c", "README", "x"), "only a notice": mod("d", "NOTICE", "x"),
 		"only a program about licences": mod("e", "license.go", "package e"), "an empty licence": mod("f", "LICENSE", " \n")} {
 		if _, err := texts([]module{a, m}); err == nil || !strings.Contains(err.Error(), "has no licence file") {
 			t.Errorf("%s: %v", name, err)
@@ -40,6 +57,41 @@ func TestTexts(t *testing.T) {
 	}
 	if _, err := texts([]module{{Path: "gone", Dir: filepath.Join(dir, "gone")}}); err == nil {
 		t.Error("a missing folder is no error")
+	}
+	for _, folder := range []string{filepath.Join(dir, "b"), filepath.Join(a.Dir, "gone")} {
+		a.folders = []string{a.Dir, folder}
+		if _, err := texts([]module{a}); err == nil {
+			t.Errorf("a package in %s is no error", folder)
+		}
+	}
+}
+
+// The texts are UTF-8, whatever a file has; one that is no text is named, but is no licence.
+func TestTextsInOtherEncodings(t *testing.T) {
+	dir := t.TempDir()
+	mod := func(name string, files map[string]string) module {
+		for file, text := range files {
+			put(t, filepath.Join(dir, name, file), text)
+		}
+		return module{Path: name, Version: "v1", Dir: filepath.Join(dir, name)}
+	}
+	b, err := texts([]module{
+		mod("a", map[string]string{"LICENSE": "\xFF\xFEL\x00\xE4\x00\r\x00\n\x00!\x00"}),
+		mod("b", map[string]string{"LICENSE": "\xFE\xFF\x00B\xD8\x3D\xDE\x00\x00."}),
+		mod("c", map[string]string{"LICENSE": "\ufeffmarked", "LICENSE.pdf": "%PDF\x00", "NOTICE": "\xA9 M\xFCller"}),
+	})
+	for _, want := range []string{"\n\nLä\n!\n", "\n\nB😀.\n", "\n\nmarked\n", "\n\n© Müller\n", "c v1: LICENSE.pdf\n=================\n\n(This file is no text."} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("%q is missing in\n%q", want, b)
+		}
+	}
+	if err != nil || strings.Contains(string(b), "\x00") {
+		t.Errorf("%q, %v", b, err)
+	}
+	for name, text := range map[string]string{"d": "%PDF\x00", "e": "\xFF\xFE \x00"} {
+		if _, err := texts([]module{mod(name, map[string]string{"LICENSE": text})}); err == nil || !strings.Contains(err.Error(), "has no licence file") {
+			t.Errorf("%q: %v", text, err)
+		}
 	}
 }
 
@@ -62,11 +114,15 @@ func TestCompare(t *testing.T) {
 }
 
 func TestDecode(t *testing.T) {
-	mods, err := decode(nil, []byte(`{} {"Module":{"Path":"own","Main":true}} {"Module":{"Path":"a","Dir":"x","Replace":{"Path":"../a","Dir":"y"}}}`))
+	mods, err := decode(nil, []byte(`{} {"Module":{"Path":"own","Main":true}} {"Module":{"Path":"a","Dir":"x","Replace":{"Path":"../a","Dir":"y"}}}`), "own")
 	if err != nil || len(mods) != 1 || mods[0].Path != "a" || mods[0].Dir != "y" {
 		t.Errorf("%v, %v", mods, err)
 	}
-	if _, err := decode(nil, []byte("{")); err == nil {
+	mods, err = decode(mods, []byte(`{"Standard":true,"Root":"go","Dir":"go/src/fmt"} {"Dir":"y/b","EmbedFiles":["f/x"],"Module":{"Path":"a","Dir":"y"}}`), "own")
+	if err != nil || len(mods) != 2 || len(mods[0].folders) != 3 || mods[0].folders[2] != filepath.Join("y", "b", "f") || mods[1].Path != goName || mods[1].Dir != "go" {
+		t.Errorf("%+v, %v", mods, err)
+	}
+	if _, err := decode(nil, []byte("{"), "own"); err == nil {
 		t.Error("broken output is no error")
 	}
 }
@@ -76,9 +132,11 @@ func TestLoad(t *testing.T) {
 	for text, ok := range map[string]bool{
 		`{"programs":[{"system":"windows/amd64","package":"./cmd/x"}]}`: true,
 		`{"programs":[]}`: false,
-		`{"programs":[{"system":"windows","package":"./cmd/x"}]}`:   false,
-		`{"programs":[{"system":"windows/amd64"}]}`:                 false,
-		`{"programs":[{"system":"windows/amd64","pkg":"./cmd/x"}]}`: false,
+		`{"programs":[{"system":"windows/amd64","package":"./cmd/x"}]}, {}`:                                                          false,
+		`{"programs":[{"system":"windows/amd64","package":"./cmd/x"}], "programs":[{"system":"windows/amd64","package":"./cmd/y"}]}`: false,
+		`{"programs":[{"system":"windows","package":"./cmd/x"}]}`:                                                                    false,
+		`{"programs":[{"system":"windows/amd64"}]}`:                                                                                  false,
+		`{"programs":[{"system":"windows/amd64","pkg":"./cmd/x"}]}`:                                                                  false,
 	} {
 		put(t, file, text)
 		if _, err := load(file); (err == nil) != ok {
@@ -99,7 +157,13 @@ func TestRun(t *testing.T) {
 	t.Setenv("GOWORK", "off")
 	put(t, "go.mod", "module own\n\ngo 1.27\n\nrequire example.com/dep v1.0.0\n\nreplace example.com/dep => ./dep\n")
 	put(t, "dep/go.mod", "module example.com/dep\n\ngo 1.27\n")
-	put(t, "dep/dep.go", "package dep\n")
+	put(t, "dep/dep.go", "package dep\n\nimport _ \"example.com/dep/other/code\"\n")
+	put(t, "dep/other/LICENSE", "of someone else")
+	put(t, "dep/other/code/code.go", "package code\n\nimport _ \"embed\"\n\n//go:embed fonts/a.txt\nvar A string\n")
+	put(t, "dep/other/code/fonts/a.txt", "a")
+	put(t, "dep/other/code/fonts/COPYING", "of the font")
+	put(t, "dep/unused/unused.go", "package unused\n")
+	put(t, "dep/unused/LICENSE", "of what is not built in")
 	put(t, "dep/LICENSE", "the licence of dep")
 	put(t, "cmd/p/main.go", "package main\n\nfunc main() {}\n")
 	put(t, "cmd/p/x_darwin.go", "package main\n\nimport _ \"example.com/dep\"\n")
@@ -133,10 +197,39 @@ func TestRun(t *testing.T) {
 	if s := string(b); err != nil || !strings.Contains(s, "the licence of dep") || !strings.HasPrefix(s, "Go standard library and runtime: LICENSE") {
 		t.Errorf("%.200s, %v", b, err)
 	}
+	if s := string(b); !strings.Contains(s, "example.com/dep v1.0.0: other/LICENSE\n") || !strings.Contains(s, "of someone else") ||
+		!strings.Contains(s, "other/code/fonts/COPYING\n") || strings.Contains(s, "not built in") {
+		t.Errorf("the licences inside a module: %.200s", s[strings.Index(s, "example.com/dep"):])
+	}
 	for _, args := range [][]string{nil, {"write"}, {"check", "x"}, {"other"}} {
 		if err := Run(args, &out); err == nil || !strings.HasPrefix(err.Error(), "usage") {
 			t.Errorf("%v: %v", args, err)
 		}
+	}
+}
+
+// The other modules of a workspace are those of someone else, as without it.
+func TestWorkspace(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("GOWORK", "")
+	put(t, "go.work", "go 1.27\n\nuse (\n\t./own\n\t./dep\n)\n")
+	put(t, "dep/go.mod", "module example.com/dep\n\ngo 1.27\n")
+	put(t, "dep/dep.go", "package dep\n")
+	put(t, "dep/LICENSE", "the licence of dep")
+	put(t, "own/go.mod", "module own\n\ngo 1.27\n\nrequire example.com/dep v1.0.0\n")
+	put(t, "own/cmd/p/main.go", "package main\n\nimport _ \"example.com/dep\"\n\nfunc main() {}\n")
+	put(t, "own/scripts/licences.json", `{"programs":[{"system":"windows/amd64","package":"./cmd/p"}]}`)
+	put(t, "own/THIRD_PARTY_LICENSES", "example.com/dep   MIT\n")
+	t.Chdir("own")
+	var out bytes.Buffer
+	if err := Run([]string{"check"}, &out); err != nil || !strings.Contains(out.String(), "names all 1 modules") {
+		t.Errorf("%s, %v", out.String(), err)
+	}
+	if err := Run([]string{"write", "texts.txt"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile("texts.txt"); err != nil || !strings.Contains(string(b), "example.com/dep: LICENSE\n") {
+		t.Errorf("no licence of the other module: %v", err)
 	}
 }
 

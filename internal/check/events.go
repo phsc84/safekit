@@ -1,7 +1,7 @@
 // Package check holds the logic of the CI runner that needs no command to
 // run: reading go test -json events, coverage floors, the deadcode filter,
-// fuzz target lists, GitHub annotations, job groups and the summary (SPEC-ci
-// section 3.1).
+// fuzz target lists, GitHub annotations, job groups and the summary
+// (docs/SPEC-ci.md section 2).
 package check
 
 import (
@@ -55,7 +55,8 @@ type TestRun struct {
 	// Coverage is the coverage of each package, in percent, by import path.
 	Coverage map[string]float64
 	// Failures are in the order they were reported; a test that failed
-	// only because a subtest failed is not listed apart from the subtest.
+	// only because a subtest failed is not listed apart from the subtest. A
+	// test that ended the whole program is part of its package's failure.
 	Failures []Failure
 }
 
@@ -73,10 +74,12 @@ func ReadTest(r io.Reader, w io.Writer) (*TestRun, error) {
 		w:           w,
 		run:         &TestRun{Coverage: make(map[string]float64)},
 		testOut:     make(map[testKey][]string),
+		ownError:    make(map[testKey]bool),
 		pkgOut:      make(map[string][]string),
 		open:        make(map[string]bool),
 		buildOut:    make(map[string][]string),
 		failedTests: make(map[string]bool),
+		cutShort:    make(map[string]bool),
 	}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
@@ -106,10 +109,31 @@ type testReader struct {
 	w           io.Writer
 	run         *TestRun
 	testOut     map[testKey][]string
+	order       []testKey // of testOut
+	ownError    map[testKey]bool
 	pkgOut      map[string][]string // a package's own output, for a failure outside its tests
 	open        map[string]bool     // packages whose printed line has no newline yet
 	buildOut    map[string][]string // by ImportPath
 	failedTests map[string]bool     // packages with a failed test
+	cutShort    map[string]bool     // packages with a test that did not end
+}
+
+// unfinished prints what the tests of pkg that did not end have printed, and
+// makes it part of the package's own output. Their program ended before them,
+// by os.Exit, log.Fatal, a panic in a goroutine or the time limit; the reason
+// is in the output of one of them.
+func (t *testReader) unfinished(pkg string) {
+	for _, k := range t.order {
+		out := t.testOut[k]
+		if k.pkg != pkg || len(out) == 0 {
+			continue
+		}
+		delete(t.testOut, k)
+		out = append([]string{"=== " + k.test + " did not end:"}, out...)
+		printLines(t.w, out)
+		t.pkgOut[pkg] = append(t.pkgOut[pkg], out...)
+		t.cutShort[pkg] = true
+	}
 }
 
 // testEvent handles an event of one test.
@@ -118,13 +142,17 @@ func (t *testReader) testEvent(e Event) {
 	switch e.Action {
 	case "output":
 		if e.OutputType != "frame" || !isRunFrame(e.Output) {
+			if _, ok := t.testOut[k]; !ok {
+				t.order = append(t.order, k)
+			}
 			t.testOut[k] = append(t.testOut[k], strings.TrimRight(e.Output, "\r\n"))
+			t.ownError[k] = t.ownError[k] || e.OutputType == "error"
 		}
 	case "fail":
 		out := t.testOut[k]
 		delete(t.testOut, k)
 		t.failedTests[e.Package] = true
-		if hasFailedSubtest(t.run.Failures, e.Package, e.Test) {
+		if hasFailedSubtest(t.run.Failures, e.Package, e.Test) && !t.ownError[k] {
 			return
 		}
 		printLines(t.w, out)
@@ -146,7 +174,7 @@ func (t *testReader) packageEvent(e Event) {
 		t.endLine(e.Package)
 		if e.FailedBuild != "" {
 			t.run.Failures = append(t.run.Failures, Failure{Package: e.Package, Build: true, Output: t.buildOut[e.FailedBuild]})
-		} else if !t.failedTests[e.Package] {
+		} else if t.unfinished(e.Package); !t.failedTests[e.Package] || t.cutShort[e.Package] {
 			t.run.Failures = append(t.run.Failures, Failure{Package: e.Package, Output: t.pkgOut[e.Package]})
 		}
 	case "pass", "skip":
@@ -159,6 +187,9 @@ func (t *testReader) packageOutput(e Event) {
 		if v, err := strconv.ParseFloat(m[1], 64); err == nil {
 			t.run.Coverage[e.Package] = v
 		}
+	}
+	if strings.HasPrefix(e.Output, "FAIL\t") {
+		t.unfinished(e.Package)
 	}
 	if printPackageLine(e.Output) || t.open[e.Package] {
 		fmt.Fprint(t.w, e.Output)

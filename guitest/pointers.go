@@ -23,8 +23,10 @@ var escaping = []string{"PostMessage", "SendMessage"}
 // doesn't count: without the directive, the garbage collector may free the object or stack growth may
 // move it before Windows uses it.
 //
-// A pointer stored in a struct as an integer is not a call argument: its code keeps it alive with
-// runtime.KeepAlive.
+// It also fails for uintptr(unsafe.Pointer(...)) put into a variable or returned: from then on it is a plain number.
+//
+// A pointer stored in a struct as an integer is not a call argument, so this does not see it: its code
+// pins what it points to with runtime.Pinner. runtime.KeepAlive does not keep it in place.
 func PointerArguments(t testing.TB, root string) {
 	t.Helper()
 	bad, err := pointerArguments(root)
@@ -32,7 +34,7 @@ func PointerArguments(t testing.TB, root string) {
 		t.Fatal(err)
 	}
 	for _, b := range bad {
-		t.Errorf("%s gets uintptr(unsafe.Pointer(...)) but has no //go:uintptrescapes: add the directive, or let it take unsafe.Pointer and convert in the Proc.Call", b)
+		t.Errorf("%s gets uintptr(unsafe.Pointer(...)), which keeps nothing alive: add //go:uintptrescapes to the function, or keep an unsafe.Pointer and convert it in the Proc.Call", b)
 	}
 }
 
@@ -46,8 +48,11 @@ func pointerArguments(root string) ([]string, error) {
 	var bad []string
 	for f, dir := range files {
 		ast.Inspect(f, func(n ast.Node) bool {
+			if name := plainNumber(n); name != "" {
+				bad = append(bad, fset.Position(n.Pos()).String()+": "+name)
+			}
 			call, ok := n.(*ast.CallExpr)
-			if !ok || !hasPointerArgument(call) {
+			if !ok || !slices.ContainsFunc(call.Args, isPointerNumber) {
 				return true
 			}
 			name, system := callee(call)
@@ -126,19 +131,39 @@ func hasDirective(doc *ast.CommentGroup) bool {
 	return doc != nil && slices.ContainsFunc(doc.List, func(c *ast.Comment) bool { return c.Text == "//go:uintptrescapes" })
 }
 
-// hasPointerArgument reports whether one of call's arguments is uintptr(unsafe.Pointer(...)).
-func hasPointerArgument(call *ast.CallExpr) bool {
-	return slices.ContainsFunc(call.Args, func(arg ast.Expr) bool {
-		conv, ok := arg.(*ast.CallExpr)
-		if !ok || len(conv.Args) != 1 {
-			return false
+// plainNumber names the variable that a statement or declaration puts uintptr(unsafe.Pointer(...)) into, or
+// the result it returns it as; "" if it does neither.
+func plainNumber(n ast.Node) string {
+	switch s := n.(type) {
+	case *ast.ReturnStmt:
+		if slices.ContainsFunc(s.Results, isPointerNumber) {
+			return "the result"
 		}
-		if id, ok := conv.Fun.(*ast.Ident); !ok || id.Name != "uintptr" {
-			return false
+	case *ast.AssignStmt:
+		for i, value := range s.Rhs {
+			if v, ok := s.Lhs[i].(*ast.Ident); ok && v.Name != "_" && isPointerNumber(value) {
+				return "the variable " + v.Name
+			}
 		}
-		inner, ok := conv.Args[0].(*ast.CallExpr)
-		return ok && of(inner.Fun, "Pointer", "unsafe")
-	})
+	case *ast.ValueSpec:
+		if i := slices.IndexFunc(s.Values, isPointerNumber); i >= 0 && s.Names[i].Name != "_" {
+			return "the variable " + s.Names[i].Name
+		}
+	}
+	return ""
+}
+
+// isPointerNumber reports whether e is uintptr(unsafe.Pointer(...)).
+func isPointerNumber(e ast.Expr) bool {
+	conv, ok := e.(*ast.CallExpr)
+	if !ok || len(conv.Args) != 1 {
+		return false
+	}
+	if id, ok := conv.Fun.(*ast.Ident); !ok || id.Name != "uintptr" {
+		return false
+	}
+	inner, ok := conv.Args[0].(*ast.CallExpr)
+	return ok && of(inner.Fun, "Pointer", "unsafe")
 }
 
 // of reports whether e is pkg.name for one of pkgs.

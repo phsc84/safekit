@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -129,6 +130,7 @@ func TestCheckStopsWhenItCannotMeasure(t *testing.T) {
 		"critical is missing":  {files: map[string]string{"docs/quality/project.json": strings.Replace(projectJSON, `["a"]`, `["gone"]`, 1)}, want: "no Go files"},
 		"tool without version": {files: map[string]string{"docs/quality/project.json": strings.Replace(projectJSON, `"staticcheck": "go tool"`, `"staticcheck": "ex.org/x"`, 1)}, want: "no version"},
 		"profile without name": {args: []string{"-profile", "gone"}, want: "NAME=FILE"},
+		"profile twice":        {args: []string{"-profile", "mac=x", "-profile", "mac=y"}, want: "mac has two files"},
 		"argument":             {args: []string{"x"}, want: "unexpected argument"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -141,6 +143,33 @@ func TestCheckStopsWhenItCannotMeasure(t *testing.T) {
 				t.Errorf("results were written: %v", err)
 			}
 		})
+	}
+}
+
+// A file for another target is measured by a profile of that system only. Until there is one, the coverage says
+// nothing about it, and the report says so.
+func TestFilesOfAnotherTargetNeedAProfile(t *testing.T) {
+	small(t, map[string]string{
+		"docs/quality/project.json": strings.Replace(projectJSON, `"support": []`, `"support": ["help"]`, 1),
+		"a/x_plan9.go":              "package a\n\nfunc C() int { return 3 }\n",
+		"a/y_plan9.go":              "package a\n\nconst D = 4\n", // nothing to measure
+		"help/x_plan9.go":           "package help\n\nfunc C() int { return 3 }\n",
+		"tools/x/x_plan9.go":        "package x\n\nfunc C() int { return 3 }\n",
+		"mac":                       "mode: set\nex.org/m/a/x_plan9.go:3.16,3.26 1 1\n",
+	})
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.project.Targets = append(r.project.Targets, "plan9/amd64")
+	for _, c := range []struct {
+		profiles map[string]string
+		want     []string
+	}{{nil, []string{"a/x_plan9.go"}}, {map[string]string{"plan9": "mac"}, nil}} {
+		r.results.Checks = map[string][]string{}
+		if err := r.coverage(c.profiles); err != nil || !slices.Equal(r.results.Unmeasured, c.want) {
+			t.Errorf("profiles %v: %q, %v; want %q", c.profiles, r.results.Unmeasured, err, c.want)
+		}
 	}
 }
 
@@ -161,6 +190,27 @@ func TestCoverageProfileThatCannotBeRead(t *testing.T) {
 		if err := r.coverage(map[string]string{"gui": file}); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", file, err)
 		}
+	}
+}
+
+// In a workspace the project is still the one of the folder, and a new file counts whatever the settings of Git say.
+func TestWorkspaceAndNewFiles(t *testing.T) {
+	small(t, map[string]string{"other/go.mod": "module ex.org/other\n\ngo 1.27\n", "go.work": "go 1.27\n\nuse (\n\t.\n\t./other\n)\n"})
+	testproject.Commit(t)
+	t.Setenv("GOWORK", "")
+	r, err := open()
+	if err != nil || r.module != "ex.org/m" {
+		t.Fatalf("%+v, %v", r, err)
+	}
+	if out, err := exec.Command("git", "config", "status.showUntrackedFiles", "no").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if id, err := r.commit(); err != nil || strings.Contains(id, "changes") {
+		t.Errorf("nothing is changed: %q, %v", id, err)
+	}
+	testproject.Write(t, ".", map[string]string{"a/new.go": "package a\n"})
+	if id, err := r.commit(); err != nil || !strings.HasSuffix(id, " with changes") {
+		t.Errorf("with a new file: %q, %v", id, err)
 	}
 }
 
@@ -384,6 +434,8 @@ func TestMutantsFromPrepareToMerge(t *testing.T) {
 		"b is not a critical":    {"prepare", "-out", out, "-only", "b"},
 		"unexpected argument":    {"prepare", "x"},
 		"-target as":             {"prepare", "-out", out, "-target", "windows"},
+		"-n of at least 1":       {"prepare", "-out", out, "-n", "-1"},
+		"-j of at least 1":       {"run", "-dir", out, "-j", "0"},
 	} {
 		if err := Run(args); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v: %v, want %q", args, err, want)
@@ -573,10 +625,10 @@ func TestVetWithoutFindings(t *testing.T) {
 // of the same state are the same text, so lists have an order.
 func TestFilesAndTestsHaveAnOrder(t *testing.T) {
 	small(t, map[string]string{
-		"docs/quality/evidence.json": `{"operations": [{"name": "save", "tests": {"crash": "b TestB", "cancel": "a TestA", "disk full": "b TestB", "drive missing": "a TestA2"}}]}`,
+		"docs/quality/evidence.json": `{"operations": [{"name": "save", "tests": {"crash": "b TestB", "cancel": "a TestA", "disk full": "b TestB", "drive missing": "a TestA2"}}, {"name": "load", "tests": {"crash": "a TestGone", "cancel": "a helper"}}]}`,
 		"a/z_test.go":                "package a\n\nimport \"testing\"\n\nfunc TestA2(t *testing.T) {}\n\nfunc TestA(t *testing.T) {}\n",
 		"b/b_test.go":                "package b\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
-		"a/a_test.go":                "package a\n",
+		"a/a_test.go":                "package a\n\nfunc helper() {}\n\n/*\nfunc TestGone(t *testing.T) {}\n*/\n",
 	})
 	r, err := open()
 	if err != nil {

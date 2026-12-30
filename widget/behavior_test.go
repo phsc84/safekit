@@ -497,6 +497,39 @@ func TestTextEditorKeysMoveTheFocus(t *testing.T) {
 	says(t, "button", e.next, "Next place")
 }
 
+// No key with Ctrl puts a character into the text that nobody sees there.
+func TestTextEditorInsertsNothingUnseen(t *testing.T) {
+	e := testEditor(t)
+	press := func(key uintptr, mods ...byte) string {
+		e.SetText("ab\n")
+		win32.SetFocus(e.Field())
+		win32.SelectRange(e.Field(), 1, 1)
+		var keys [256]byte
+		for _, m := range mods {
+			keys[m] = 0x80
+		}
+		procSetKeyboardState.Call(pointer(&keys[0]))
+		defer func() { keys = [256]byte{}; procSetKeyboardState.Call(pointer(&keys[0])) }()
+		win32.PostMessage(e.Field(), win32.WM_KEYDOWN, key, 1)
+		settle()
+		return e.Text()
+	}
+	for _, key := range []uintptr{win32.VK_OEM_MINUS, win32.VK_SPACE, 'I'} {
+		for _, mods := range [][]byte{{win32.VK_CONTROL}, {win32.VK_CONTROL, win32.VK_SHIFT}} {
+			want := "ab\n"
+			if key == win32.VK_SPACE && len(mods) == 1 {
+				want = "a b\n"
+			}
+			if got := press(key, mods...); got != want {
+				t.Errorf("key %#x with %#x: %+q, want %q", key, mods, got, want)
+			}
+		}
+	}
+	if got := press(win32.VK_SPACE, win32.VK_SHIFT); got != "a b\n" {
+		t.Errorf("Shift+Space: %+q", got)
+	}
+}
+
 // The places of all parts of the editor, in a wide, a narrow and a very narrow window.
 func TestTextEditorLayout(t *testing.T) {
 	d := newDrawings(t)

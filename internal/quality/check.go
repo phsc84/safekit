@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -30,6 +29,9 @@ func checkAll(args []string) error {
 			name, file, ok := strings.Cut(s, "=")
 			if !ok {
 				return errors.New("want NAME=FILE")
+			}
+			if profiles[name] != "" {
+				return fmt.Errorf("%s has two files", name)
 			}
 			abs, err := filepath.Abs(file)
 			profiles[name] = abs
@@ -70,7 +72,8 @@ func (r *repo) commit() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	changed, err := output(r.root, nil, "git", "status", "--porcelain", "--", ".", ":!docs/quality")
+	// The settings of the user could hide new files.
+	changed, err := output(r.root, nil, "git", "status", "--porcelain", "--untracked-files=normal", "--", ".", ":!docs/quality")
 	if err != nil {
 		return "", err
 	}
@@ -170,8 +173,6 @@ func sourceHash(dir string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil))[:16], nil
 }
 
-var testFunc = regexp.MustCompile(`(?m)^func (Test\w+)\(`)
-
 // tests returns the tests evidence.json names, as far as they exist.
 func (r *repo) tests() ([]string, error) {
 	named := map[string]bool{}
@@ -189,13 +190,17 @@ func (r *repo) tests() ([]string, error) {
 		if !strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(r.root, name))
-		if err != nil {
+		file, err := parser.ParseFile(token.NewFileSet(), filepath.Join(r.root, name), nil, parser.SkipObjectResolution)
+		if file == nil { // of one with a mistake, which go vet names, it has the rest
 			return nil, err
 		}
 		pkg := name[:strings.LastIndex(name, "/")+1]
-		for _, m := range testFunc.FindAllSubmatch(data, -1) {
-			if t := strings.TrimSuffix(pkg, "/") + " " + string(m[1]); named[t] {
+		for _, d := range file.Decls {
+			f, ok := d.(*ast.FuncDecl)
+			if !ok || f.Recv != nil || !strings.HasPrefix(f.Name.Name, "Test") {
+				continue
+			}
+			if t := strings.TrimSuffix(pkg, "/") + " " + f.Name.Name; named[t] {
 				found = append(found, t)
 			}
 		}
@@ -362,11 +367,12 @@ func (r *repo) coverage(others map[string]string) error {
 		if slices.Contains(own, file) {
 			continue
 		}
-		now, err := output(r.root, nil, "go", "tool", "cover", "-mode=set", "-var=X", filepath.FromSlash(file))
+		now, err := r.blocks(file)
 		if err != nil || !all.Same(r.module, file, now) {
 			return fmt.Errorf("the coverage profile with %s is from another state of the code", file)
 		}
 	}
 	r.results.Coverage = all.Packages(r.module)
-	return nil
+	r.results.Unmeasured, err = r.unmeasured(all.Files(r.module))
+	return err
 }

@@ -4,6 +4,7 @@ package widget
 
 import (
 	"runtime"
+	"strings"
 	"testing"
 	"unsafe"
 
@@ -90,6 +91,57 @@ func TestPanelPaintsACard(t *testing.T) {
 	expect(t, "outside the rounded corner", px(0, 0), outer)
 	expect(t, "inside", px(100, 50), Light.Surface)
 	expect(t, "border", px(100, 0), Light.Lines)
+}
+
+// Of a word that is longer than the line, such as a path, nothing is cut off.
+func TestParagraphWithALongWord(t *testing.T) {
+	th, host := testTheme(t)
+	p, err := NewPanel(th, host, 0, PanelStyle{Back: Light.Surface})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const width = 100
+	word := strings.Repeat("folder", 5)
+	all, line := th.Fonts.Measure(word, TextBody)
+	height := th.Fonts.MeasureWrapped(word, TextBody, width)
+	if all <= width || height < (all+width-1)/width*line {
+		t.Fatalf("a word of %d pixels has a height of %d in %d, a line %d", all, height, width, line)
+	}
+	h := p.Paragraph(word, TextBody, Light.Text)
+	win32.SetWindowPos(h, win32.Rect{Right: width, Bottom: height})
+	px := render(t, h, width, height)
+	for top := int32(0); top < height; top += line {
+		drawn := false
+		for y := top; y < top+line; y++ {
+			for x := int32(0); x < width; x++ {
+				drawn = drawn || px(x, y) != Light.Surface
+			}
+		}
+		if !drawn {
+			t.Errorf("the line at %d is empty", top)
+		}
+	}
+}
+
+// A control that is missing does not stay unnoticed.
+func TestPanelKeepsTheErrorOfAControl(t *testing.T) {
+	th, host := testTheme(t)
+	p, err := NewPanel(th, host, 0, PanelStyle{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if long := strings.Repeat("a", 100_000); win32.Text(p.Quote(long, TextBody, 0)) != long || p.Err() != nil {
+		t.Errorf("a long text: %v", p.Err())
+	}
+	if h := p.add(child{}, "NoSuchClass", "", 0, 0); h != 0 || p.Err() == nil {
+		t.Errorf("a control that cannot be created: %v, %v", h, p.Err())
+	}
+	first := p.Err()
+	p.add(child{}, "NeitherThis", "", 0, 0)
+	p.Label("b", TextBody, 0)
+	if p.Err() != first {
+		t.Errorf("the first error is gone: %v", p.Err())
+	}
 }
 
 func TestPanelPassesClicksAndLinks(t *testing.T) {
@@ -525,6 +577,9 @@ func TestSplitterReportsItsNewTop(t *testing.T) {
 	win32.SendMessage(s.HWND(), win32.WM_MOUSEMOVE, 0, at(10, 24))
 	win32.SendMessage(s.HWND(), win32.WM_LBUTTONUP, 0, at(10, 24))
 	win32.SendMessage(s.HWND(), win32.WM_MOUSEMOVE, 0, at(10, 50)) // released
+	win32.SendMessage(s.HWND(), win32.WM_LBUTTONDOWN, 0, at(10, 4))
+	win32.ReleaseCapture() // as when another window takes the mouse
+	win32.SendMessage(s.HWND(), win32.WM_MOUSEMOVE, 0, at(10, 50))
 	if len(tops) != 1 || tops[0] != 120 {
 		t.Fatalf("tops %v, want [120]", tops)
 	}

@@ -92,8 +92,9 @@ func SetCue(edit HWND, text string) {
 
 // Selection returns the selected range of an edit field.
 func Selection(edit HWND) (from, to int) {
-	r := SendMessage(edit, EM_GETSEL, 0, 0)
-	return int(LoWord(r)), int(HiWord(r))
+	var a, b uint32 // the result has no room for more than 65,535
+	SendMessage(edit, EM_GETSEL, uintptr(unsafe.Pointer(&a)), uintptr(unsafe.Pointer(&b)))
+	return int(a), int(b)
 }
 
 // SetSelection selects a range of an edit field.

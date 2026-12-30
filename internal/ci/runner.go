@@ -65,11 +65,14 @@ func newRunner(out string, fuzztime time.Duration) (*runner, error) {
 		out = filepath.Join(r.root, out)
 	}
 	r.out = out
-	mod, err := r.output("go", "list", "-m")
+	list := r.command(false, "go", "list", "-m")
+	list.Env = append(list.Env, "GOWORK=off") // a workspace would name all of its modules
+	list.Stderr = os.Stderr
+	mod, err := list.Output()
 	if err != nil {
 		return nil, fmt.Errorf("go list -m: %w", err)
 	}
-	r.module = strings.TrimSpace(mod)
+	r.module = strings.TrimSpace(string(mod))
 	return r, nil
 }
 
@@ -79,13 +82,10 @@ func (r *runner) job(name string) check.JobResult {
 	r.jobDir = filepath.Join(r.out, name)
 	start := time.Now()
 	res := check.JobResult{Job: name}
-	if err := os.RemoveAll(r.jobDir); err == nil {
-		err = os.MkdirAll(r.jobDir, 0o750)
-		if err != nil {
-			r.setup(err)
-		}
-	} else {
+	if err := r.newJobDir(); err != nil {
 		r.setup(err)
+		res.Status, res.Failed = check.Fail, []string{"folder for the logs"}
+		return res
 	}
 
 	var skip string
@@ -123,6 +123,30 @@ func (r *runner) job(name string) check.JobResult {
 		}
 	}
 	return res
+}
+
+// markFile is in each folder the runner has made for a job.
+const markFile = ".made-by-ci"
+
+// newJobDir makes the folder of the job, empty. With -out it could be one the
+// runner did not make, such as the project's own folder "test": then it stays.
+func (r *runner) newJobDir() error {
+	entries, err := os.ReadDir(r.jobDir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if len(entries) > 0 && r.out != filepath.Join(r.root, r.config.Out) {
+		if _, err := os.Lstat(filepath.Join(r.jobDir, markFile)); err != nil {
+			return fmt.Errorf("%s has files that are not from the runner: choose another -out, or delete it yourself", r.jobDir)
+		}
+	}
+	if err := os.RemoveAll(r.jobDir); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(r.jobDir, 0o750); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(r.jobDir, markFile), nil, 0o600)
 }
 
 // step runs fn as the step name of the current job, with a header, and

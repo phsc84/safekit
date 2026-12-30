@@ -49,6 +49,7 @@ func TestPointerArgumentsFindsWhatIsMissing(t *testing.T) {
 		"func f() {\n\tproc.Call("+p+")\n\tsyscall.SyscallN(1, "+p+")\n\twin32.SendMessage(h, 1, 0, "+p+")\n\tkept("+p+")\n\t_ = uint64("+p+")\n\tbare(uintptr(x))\n\tbare("+p+")\n}\n")
 	write("b/b.go", "package b\n// SendMessage lacks the directive.\nfunc SendMessage(p uintptr) {}\nfunc f() { SendMessage("+p+"); other.Unknown("+p+") }\n")
 	write("b/b_test.go", "package b\nfunc g() { SendMessage("+p+") }\n")
+	write("c/c.go", "package c\nfunc f() {\n\tp := "+p+"\n\tp = "+p+"\n\ts.p = "+p+"\n\t_ = "+p+"\n\tvar q = "+p+"\n\t_, r := 1, "+p+"\n\tvar _ = "+p+"\n\ta, b := g()\n}\nfunc g() uintptr { return "+p+" }\n")
 	write("other/go.mod", "module other\n")
 	write("other/o.go", "package other\nfunc g() { Unknown("+p+") }\n")
 	bad, err := pointerArguments(root)
@@ -59,7 +60,8 @@ func TestPointerArgumentsFindsWhatIsMissing(t *testing.T) {
 		bad[i] = filepath.ToSlash(strings.TrimPrefix(bad[i], root+string(filepath.Separator)))
 	}
 	// win32.SendMessage in a: a package of the module declares the name without the directive.
-	want := []string{"a/a.go:12:2: SendMessage", "a/a.go:16:2: bare", "b/b.go:4:12: SendMessage", "b/b.go:4:54: Unknown"}
+	want := []string{"a/a.go:12:2: SendMessage", "a/a.go:16:2: bare", "b/b.go:4:12: SendMessage", "b/b.go:4:54: Unknown", "c/c.go:12:20: the result",
+		"c/c.go:3:2: the variable p", "c/c.go:4:2: the variable p", "c/c.go:7:6: the variable q", "c/c.go:8:2: the variable r"}
 	if !slices.Equal(bad, want) {
 		t.Errorf("found %q, want %q", bad, want)
 	}

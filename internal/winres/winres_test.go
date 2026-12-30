@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/phsc84/safekit/internal/testproject"
 )
 
 var sample = Settings{Name: "Test & Co", Version: "2.4.1", Company: "phsc84", Copyright: "Copyright (c) 2026", Filename: "Test.exe", Icon: "app.ico"}
@@ -45,7 +48,8 @@ func TestLoad(t *testing.T) {
 		t.Errorf("%+v, %v", got, err)
 	}
 	for text, want := range map[string]string{
-		`{`: "winres.json",
+		`{`:                "winres.json",
+		settingsText + "}": "winres.json",
 		strings.Replace(settingsText, `"company"`, `"firm"`, 1):    "firm",
 		strings.Replace(settingsText, `"phsc84"`, `""`, 1):         "company is missing",
 		strings.Replace(settingsText, `2.4.1`, `2.4`, 1):           "1.2.3",
@@ -66,9 +70,11 @@ func TestDevVersion(t *testing.T) {
 	fail := errors.New("no git")
 	for _, c := range []struct {
 		log, status        string
+		changed            bool
 		logFail, statusErr error
 		want, wantErr      string
 	}{
+		{log: "1798279800 5c924b2", changed: true, want: "2.4.0+dev.20261226T2330Z.5c924b2.modified"},
 		{log: "1798279800 5c924b2", want: "2.4.0+dev.20261226T1010Z.5c924b2"},
 		{log: "1798279800 5c924b2", status: "?? new.txt", want: "2.4.0+dev.20261226T2330Z.5c924b2.modified"},
 		{logFail: fail, wantErr: "no git"},
@@ -76,7 +82,7 @@ func TestDevVersion(t *testing.T) {
 		{log: "nonsense", wantErr: "unexpected output"},
 		{log: "1798279800", wantErr: "unexpected output"},
 	} {
-		got, err := devVersion("2.4.0", func(args ...string) (string, error) {
+		got, err := devVersion("2.4.0", c.changed, func(args ...string) (string, error) {
 			if args[0] == "log" {
 				return c.log, c.logFail
 			}
@@ -85,6 +91,39 @@ func TestDevVersion(t *testing.T) {
 		if got != c.want || (err == nil) != (c.wantErr == "") || err != nil && !strings.Contains(err.Error(), c.wantErr) {
 			t.Errorf("%+v: %q, %v", c, got, err)
 		}
+	}
+}
+
+// A build says that it is changed also when the settings of Git hide a new file, or Git ignores the workspace.
+func TestVersionOfAChangedProject(t *testing.T) {
+	testproject.New(t, map[string]string{"winres/winres.json": settingsText, ".gitignore": "go.work\n"})
+	testproject.Commit(t)
+	t.Setenv("GOWORK", "")
+	version := func() string {
+		t.Helper()
+		var b bytes.Buffer
+		if err := Run([]string{"version"}, &b); err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(b.String())
+	}
+	if v := version(); strings.HasSuffix(v, ".modified") {
+		t.Errorf("nothing is changed: %s", v)
+	}
+	testproject.Write(t, ".", map[string]string{"go.work": "go 1.27\n\nuse .\n"})
+	if v := version(); !strings.HasSuffix(v, ".modified") {
+		t.Errorf("in a workspace: %s", v)
+	}
+	t.Setenv("GOWORK", "off")
+	if v := version(); strings.HasSuffix(v, ".modified") {
+		t.Errorf("with the workspace off: %s", v)
+	}
+	if out, err := exec.Command("git", "config", "status.showUntrackedFiles", "no").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	testproject.Write(t, ".", map[string]string{"new.go": "package m\n"})
+	if v := version(); !strings.HasSuffix(v, ".modified") {
+		t.Errorf("with a new file: %s", v)
 	}
 }
 

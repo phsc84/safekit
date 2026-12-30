@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"runtime"
+	"unicode/utf16"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -95,6 +96,10 @@ func Text(hwnd HWND) string {
 	return windows.UTF16ToString(buf)
 }
 
+// UnitText is Text for code that counts positions as the control does. Half of a character, which a paste or an
+// input method can leave, becomes U+FFFD, which has one UTF-16 unit too; in the result of Text it is no valid UTF-8.
+func UnitText(hwnd HWND) string { return string(utf16.Decode(secret.Buffer(hwnd))) }
+
 // Style returns the window style of hwnd.
 func Style(hwnd HWND) uint32 {
 	r, _, _ := procGetWindowLongPtrW.Call(uintptr(hwnd), gwlStyle)
@@ -135,7 +140,7 @@ const (
 	tdfPositionRelativeToWnd = 0x1000
 )
 
-// TaskButton is a custom task dialog button.
+// TaskButton is a custom task dialog button; & marks its access key.
 type TaskButton struct {
 	ID   int32
 	Text string
@@ -160,36 +165,43 @@ type TaskDialog struct {
 // the radio button chosen. Closing it with Esc or the close button returns
 // IDCANCEL.
 func (d TaskDialog) Show(owner HWND) (button, radio int32, err error) {
-	// TASKDIALOGCONFIG and TASKDIALOG_BUTTON are declared with 1-byte
-	// packing, so they are laid out by hand (x64: 160 and 12 bytes).
-	var keep [][]uint16
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	cfg := d.config(owner, &pin)
+	hr, _, _ := procTaskDialogIndirect.Call(uintptr(unsafe.Pointer(&cfg[0])), uintptr(unsafe.Pointer(&button)), uintptr(unsafe.Pointer(&radio)), 0)
+	if hr != 0 {
+		return 0, 0, fmt.Errorf("TaskDialogIndirect failed: 0x%08X", uint32(hr))
+	}
+	return button, radio, nil
+}
+
+// config returns the TASKDIALOGCONFIG. It and TASKDIALOG_BUTTON are declared
+// with 1-byte packing, so they are laid out by hand (x64: 160 and 12 bytes).
+//
+// The pointers in it are plain numbers for Go. pin keeps what they point to
+// alive and in place: runtime.KeepAlive is not enough, as Go puts a small slice
+// on the stack, which moves when it grows.
+func (d TaskDialog) config(owner HWND, pin *runtime.Pinner) []byte {
 	str := func(s string) uint64 {
 		if s == "" {
 			return 0
 		}
-		u := utf16Of(s)
-		keep = append(keep, u)
-		return uint64(uintptr(unsafe.Pointer(&u[0])))
+		u := &utf16Of(Lines(s))[0]
+		pin.Pin(u)
+		return uint64(uintptr(unsafe.Pointer(u)))
 	}
-	buttonArray := func(buttons []TaskButton) []byte {
+	buttonArray := func(buttons []TaskButton) uint64 {
 		if len(buttons) == 0 {
-			return nil
+			return 0
 		}
 		b := make([]byte, 12*len(buttons))
+		pin.Pin(&b[0])
 		for i, btn := range buttons {
 			binary.LittleEndian.PutUint32(b[12*i:], uint32(btn.ID))
 			binary.LittleEndian.PutUint64(b[12*i+4:], str(btn.Text))
 		}
-		return b
-	}
-	ptr := func(b []byte) uint64 {
-		if len(b) == 0 {
-			return 0
-		}
 		return uint64(uintptr(unsafe.Pointer(&b[0])))
 	}
-	buttons := buttonArray(d.Buttons)
-	radios := buttonArray(d.Radios)
 	flags := uint32(tdfAllowCancellation | tdfPositionRelativeToWnd)
 	if d.CommandLinks {
 		flags |= tdfUseCommandLinks
@@ -207,23 +219,13 @@ func (d TaskDialog) Show(owner HWND) (button, radio int32, err error) {
 	le.PutUint64(cfg[44:], str(d.Instruction))
 	le.PutUint64(cfg[52:], str(d.Content))
 	le.PutUint32(cfg[60:], uint32(len(d.Buttons)))
-	le.PutUint64(cfg[64:], ptr(buttons))
+	le.PutUint64(cfg[64:], buttonArray(d.Buttons))
 	le.PutUint32(cfg[72:], uint32(d.Default))
 	le.PutUint32(cfg[76:], uint32(len(d.Radios)))
-	le.PutUint64(cfg[80:], ptr(radios))
+	le.PutUint64(cfg[80:], buttonArray(d.Radios))
 	le.PutUint32(cfg[88:], uint32(d.DefaultRadio))
 	// Verification text, expanded information, footer, callback: unused.
-
-	var b, r int32
-	hr, _, _ := procTaskDialogIndirect.Call(uintptr(unsafe.Pointer(&cfg[0])), uintptr(unsafe.Pointer(&b)), uintptr(unsafe.Pointer(&r)), 0)
-	runtime.KeepAlive(keep)
-	runtime.KeepAlive(buttons)
-	runtime.KeepAlive(radios)
-	runtime.KeepAlive(cfg)
-	if hr != 0 {
-		return 0, 0, fmt.Errorf("TaskDialogIndirect failed: 0x%08X", uint32(hr))
-	}
-	return b, r, nil
+	return cfg
 }
 
 // gwlStyle is GWL_STYLE (-16) as the unsigned index GetWindowLongPtrW takes.

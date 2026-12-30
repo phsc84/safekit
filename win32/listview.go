@@ -232,7 +232,7 @@ const LVGF_TASK = 0x00000200
 // ListInsertGroup adds a collapsible group with header text and, unless
 // task is "", a task link that sends LVN_LINKCLICK.
 func ListInsertGroup(lv HWND, id int32, header, task string, collapsed bool) {
-	g := lvGroup{Mask: LVGF_HEADER | LVGF_GROUPID | LVGF_STATE, Header: UTF16(header), GroupID: id,
+	g := lvGroup{Mask: LVGF_HEADER | LVGF_GROUPID | LVGF_STATE, Header: UTF16(OneLine(header)), GroupID: id,
 		StateMask: LVGS_COLLAPSIBLE | LVGS_COLLAPSED, State: LVGS_COLLAPSIBLE}
 	if collapsed {
 		g.State |= LVGS_COLLAPSED
@@ -253,16 +253,24 @@ func ListGroupCollapsed(lv HWND, id int32) bool {
 	return g.State&LVGS_COLLAPSED != 0
 }
 
+// cellRoom is the room for the text of a cell, with the NUL: a list view shows no more, and stops there without a
+// sign that something is missing.
+const cellRoom = 260
+
+// cell is the text of a cell.
+func cell(text string) *uint16 { return &cutText(utf16Of(OneLine(text)), cellRoom)[0] }
+
 // ListInsertItem adds an item with the text of column 0 to group and
-// returns its index; param identifies it.
+// returns its index; param identifies it. A list shows 259 characters of a
+// text at most: a longer one ends with "…". See OneLine for line ends in it.
 func ListInsertItem(lv HWND, text string, group int32, param uintptr) int {
-	it := lvItem{Mask: LVIF_TEXT | LVIF_PARAM | LVIF_GROUPID, Item: 1 << 30, Text: UTF16(text), Param: param, GroupID: group}
+	it := lvItem{Mask: LVIF_TEXT | LVIF_PARAM | LVIF_GROUPID, Item: 1 << 30, Text: cell(text), Param: param, GroupID: group}
 	return int(int32(SendMessage(lv, LVM_INSERTITEMW, 0, uintptr(unsafe.Pointer(&it)))))
 }
 
-// ListSetText sets the text of column sub of item i.
+// ListSetText sets the text of column sub of item i, cut off as with ListInsertItem.
 func ListSetText(lv HWND, i, sub int, text string) {
-	it := lvItem{SubItem: int32(sub), Text: UTF16(text)}
+	it := lvItem{SubItem: int32(sub), Text: cell(text)}
 	SendMessage(lv, LVM_SETITEMTEXTW, uintptr(i), uintptr(unsafe.Pointer(&it)))
 }
 
@@ -399,9 +407,9 @@ func ListSetupPlain(lv HWND, checkboxes bool) {
 }
 
 // ListAddItem appends an item with the text of column 0; param identifies
-// it. It returns the item's index.
+// it. It returns the item's index. The text is cut off as with ListInsertItem.
 func ListAddItem(lv HWND, text string, param uintptr) int {
-	it := lvItem{Mask: LVIF_TEXT | LVIF_PARAM, Item: 1 << 30, Text: UTF16(text), Param: param}
+	it := lvItem{Mask: LVIF_TEXT | LVIF_PARAM, Item: 1 << 30, Text: cell(text), Param: param}
 	return int(int32(SendMessage(lv, LVM_INSERTITEMW, 0, uintptr(unsafe.Pointer(&it)))))
 }
 
@@ -441,15 +449,12 @@ type NMLVGetInfoTip struct {
 // ListInfoTipOf returns the NMLVGETINFOTIPW behind hdr.
 func ListInfoTipOf(hdr *NMHdr) *NMLVGetInfoTip { return (*NMLVGetInfoTip)(unsafe.Pointer(hdr)) }
 
-// SetText writes the tip text into the list's buffer.
+// SetText writes the tip text into the list's buffer; "…" stands for what has no room there.
 func (n *NMLVGetInfoTip) SetText(text string) {
-	if n.Text == nil || n.TextMax <= 0 {
+	if n.Text == nil || n.TextMax < 2 {
 		return
 	}
-	u := utf16Of(text)
-	buf := unsafe.Slice(n.Text, n.TextMax)
-	k := copy(buf[:n.TextMax-1], u)
-	buf[min(k, int(n.TextMax)-1)] = 0
+	copy(unsafe.Slice(n.Text, n.TextMax), cutText(utf16Of(Lines(text)), int(n.TextMax)))
 }
 
 // ListEnableInfoTips shows the info tips of the items.

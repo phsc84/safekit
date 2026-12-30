@@ -5,6 +5,7 @@ package widget
 import (
 	"strings"
 	"testing"
+	"unsafe"
 
 	"github.com/phsc84/safekit/win32"
 )
@@ -101,6 +102,26 @@ func TestTextEditorTab(t *testing.T) {
 	e.tab()
 	if got := e.Text(); got != "  one\n  two\nthree\nTwo\n" {
 		t.Errorf("Tab while it is read only: %q", got)
+	}
+}
+
+// A paste or an input method can leave half of a character. It counts as one, or Tab would replace other text than
+// what is selected.
+func TestTextEditorWithHalfACharacter(t *testing.T) {
+	e := testEditor(t)
+	e.SetText("x: \na: 1\nb: 2\nc: 3\n")
+	win32.SelectRange(e.Field(), 3, 3)
+	half := []uint16{0xD83D, 0}
+	win32.SendMessage(e.Field(), win32.EM_REPLACESEL, 1, uintptr(unsafe.Pointer(&half[0])))
+	win32.SelectRange(e.Field(), 5, 14)
+	e.tab()
+	if got := e.Text(); got != "x: \uFFFD\n  a: 1\n  b: 2\nc: 3\n" {
+		t.Errorf("Tab: %q", got)
+	}
+	win32.SetText(e.Find(), "c: 3")
+	e.Search(false)
+	if from, to := win32.TextRange(e.Field()); from != 19 || to != 23 {
+		t.Errorf("found at %d to %d", from, to)
 	}
 }
 
@@ -246,5 +267,38 @@ func TestTextEditorPlaces(t *testing.T) {
 	e.Destroy()
 	if win32.IsWindow(e.HWND()) {
 		t.Error("still there")
+	}
+}
+
+// The control cuts off what has no room, without a word; the editor says it until there is room again.
+func TestTextEditorSaysThatItIsFull(t *testing.T) {
+	if err := win32.LoadRichEdit(); err != nil {
+		t.Fatal(err)
+	}
+	th, host := testTheme(t)
+	e := must[*TextEditor](t)(NewTextEditor(th, host, EditorOptions{Limit: 6, Back: Light.Surface}))
+	press := func(key uintptr, text, state string) {
+		t.Helper()
+		msg := uint32(win32.WM_CHAR)
+		if key == '\b' {
+			msg = win32.WM_KEYDOWN
+		}
+		win32.SendMessage(e.Field(), msg, key, 0)
+		if e.Text() != text || win32.Text(e.state) != state {
+			t.Errorf("after %q: the text is %q, and the editor says %q", rune(key), e.Text(), win32.Text(e.state))
+		}
+	}
+	e.SetText("abcde")
+	win32.SelectRange(e.Field(), 5, 5)
+	press('f', "abcdef", editorUnsaved)
+	press('g', "abcdef", editorFull)
+	press('\b', "abcde", editorFull)
+	press('\b', "abcd", editorFull)
+	press('\b', "abc", editorUnsaved)
+	press('d', "abcd", editorUnsaved)
+	win32.ReplaceSelection(e.Field(), "ef")
+	press('g', "abcdef", editorFull)
+	if e.SetText("abc"); win32.Text(e.state) != "" {
+		t.Errorf("another text: the editor says %q", win32.Text(e.state))
 	}
 }

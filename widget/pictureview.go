@@ -49,7 +49,7 @@ func (v *PictureView) paint(hdc uintptr, r win32.Rect) {
 		return
 	}
 	in.Top += max((in.Height()-v.theme.Fonts.MeasureWrapped(v.text, TextBody, in.Width()))/2, 0)
-	text(hdc, v.theme, v.text, in, TextBody, pal.TextSecondary, win32.DT_CENTER|win32.DT_WORDBREAK|win32.DT_NOPREFIX)
+	text(hdc, v.theme, v.text, in, TextBody, pal.TextSecondary, win32.DT_CENTER|win32.DT_WORDBREAK|win32.DT_EDITCONTROL|win32.DT_EXPANDTABS|win32.DT_NOPREFIX)
 }
 
 func (v *PictureView) message(win32.HWND, uint32, uintptr, uintptr) (uintptr, bool) { return 0, false }

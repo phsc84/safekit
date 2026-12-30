@@ -196,6 +196,11 @@ func (r *runner) fuzz() {
 				for _, p := range check.FailingInputs(buf.String()) {
 					r.notes = append(r.notes, "failing input: "+p)
 				}
+			} else if check.TriedNothing(buf.String()) {
+				all = false
+				text := t.Name + " tried no input in " + r.fuzztime.String() + ": give it more time with -fuzztime"
+				fmt.Fprintln(w, text)
+				r.fail("fuzz "+t.Name, text)
 			}
 		}
 		return all

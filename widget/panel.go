@@ -44,6 +44,7 @@ type Panel struct {
 	// text of a label that is cut off. tipText keeps the shown text alive.
 	tip     win32.HWND
 	tipText *uint16
+	err     error
 }
 
 // child is a control the panel created; it styles it.
@@ -91,21 +92,27 @@ func (p *Panel) Button(text string, id uintptr) win32.HWND {
 	return p.add(child{style: TextBody, styled: true, button: true}, "BUTTON", text, win32.WS_TABSTOP|win32.BS_PUSHBUTTON, id)
 }
 
-// PrimaryButton creates the accent-filled button of the page.
+// PrimaryButton creates the accent-filled button of the page; & marks its access key.
 func (p *Panel) PrimaryButton(text string, id uintptr) win32.HWND {
 	return p.add(child{style: TextBody, primary: true, styled: true, button: true}, "BUTTON", text, win32.WS_TABSTOP|win32.BS_PUSHBUTTON, id)
 }
 
-// Checkbox creates a standard checkbox; its clicks reach OnCommand.
+// Checkbox creates a standard checkbox; & marks its access key. Its clicks reach OnCommand.
 func (p *Panel) Checkbox(text string, id uintptr) win32.HWND {
 	return p.add(child{style: TextBody, styled: true}, "BUTTON", text, win32.WS_TABSTOP|win32.BS_AUTOCHECKBOX, id)
 }
 
-// Link creates a link; its click reaches OnCommand with code 0.
+// Link creates a link; its click reaches OnCommand with code 0. The text is
+// markup for Windows: a "<" in it is left out.
 func (p *Panel) Link(text string, id uintptr) win32.HWND {
 	markup := "<a>" + strings.ReplaceAll(text, "<", "") + "</a>"
 	return p.add(child{style: TextSmall, link: true, styled: true}, win32.WC_LINK, markup, win32.WS_TABSTOP|win32.LWS_TRANSPARENT, id)
 }
+
+// Err returns the first error of creating a control, nil if there was none. A
+// method that creates one returns 0 then: the control is missing on the page, so
+// the program tells the user.
+func (p *Panel) Err() error { return p.err }
 
 // Adopt makes the panel destroy hwnd with its other children on Clear.
 func (p *Panel) Adopt(hwnd win32.HWND) { p.children = append(p.children, child{hwnd: hwnd}) }
@@ -113,6 +120,9 @@ func (p *Panel) Adopt(hwnd win32.HWND) { p.children = append(p.children, child{h
 func (p *Panel) add(c child, class, text string, style uint32, id uintptr) win32.HWND {
 	hwnd, err := win32.CreateWindow(0, class, text, win32.WS_CHILD|win32.WS_VISIBLE|style, 0, 0, 0, 0, p.hwnd, id)
 	if err != nil {
+		if p.err == nil {
+			p.err = err
+		}
 		return 0
 	}
 	c.hwnd = hwnd
@@ -246,7 +256,7 @@ func (p *Panel) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) (ui
 // what the owner of the panel wants to know.
 func (p *Panel) notify(hdr *win32.NMHdr) uintptr {
 	if hdr.Code == win32.TTN_GETDISPINFOW && p.tip != 0 && hdr.HwndFrom == p.tip {
-		p.tipText = win32.UTF16(p.tipOf(win32.HWND(hdr.IDFrom)))
+		p.tipText = win32.UTF16(win32.Lines(p.tipOf(win32.HWND(hdr.IDFrom))))
 		win32.TooltipTextOf(hdr).Text = p.tipText
 		return 0
 	}
@@ -272,10 +282,11 @@ func (p *Panel) Show(shown bool) {
 	win32.Enable(p.hwnd, shown)
 }
 
-// Paragraph creates a text control that wraps its text at word breaks;
-// MeasureWrapped tells the height it needs.
+// Paragraph creates a text control that wraps its text at word breaks, and in
+// a word that is longer than a line, such as a path. MeasureWrapped tells the
+// height it needs; a last line that has no room is not shown.
 func (p *Panel) Paragraph(text string, style TextStyle, color Color) win32.HWND {
-	return p.add(child{style: style, color: color, styled: true}, "STATIC", text, win32.SS_NOPREFIX, 0)
+	return p.add(child{style: style, color: color, styled: true}, "STATIC", text, win32.SS_NOPREFIX|win32.SS_EDITCONTROL, 0)
 }
 
 // PathLabel creates a one-line text control that shortens a path in its
@@ -394,7 +405,8 @@ func (p *Panel) tipOf(hwnd win32.HWND) string {
 	return strings.Join(lines, "\n")
 }
 
-// Edit creates a text field with a border; style adds ES_* and WS_* styles.
+// Edit creates a text field with a border; style adds ES_* and WS_* styles. The user can put 32,767 characters into
+// it, or what EM_SETLIMITTEXT says; OnCommand gets EN_MAXTEXT when a paste was cut off there.
 func (p *Panel) Edit(style uint32, font TextStyle, id uintptr) win32.HWND {
 	return p.add(child{style: font, styled: true}, "EDIT", "", win32.WS_TABSTOP|win32.WS_BORDER|style, id)
 }

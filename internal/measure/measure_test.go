@@ -77,6 +77,23 @@ func TestSizeOfFunctionsInVariables(t *testing.T) {
 	}
 }
 
+// An exception or an older value of one init does not count for the next one, and a //line comment does not make a
+// file shorter.
+func TestSizeOfFunctionsWithOneName(t *testing.T) {
+	long := "func init() {" + strings.Repeat("\n", MaxFunctionLines) + "}\n"
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "x.go", "package a\n"+long+"//line y.go:1\n"+long+strings.Repeat("\n", MaxFileLines), parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s Size
+	s.Add(fset, "a/x.go", f)
+	want := []Over{{"a/x.go", FileLines, 2*MaxFunctionLines + MaxFileLines + 4}, {"a/x.go init", Lines, MaxFunctionLines + 1}, {"a/x.go init (2)", Lines, MaxFunctionLines + 1}}
+	if !slices.Equal(s.Over, want) {
+		t.Errorf("got %v, want %v", s.Over, want)
+	}
+}
+
 func TestProfilesOfTwoSystemsAddUp(t *testing.T) {
 	p := Profile{}
 	for _, text := range []string{
@@ -198,6 +215,7 @@ func TestEvidenceCheck(t *testing.T) {
 	for text, want := range map[string]string{
 		`{"reviews": [{"date": "2026-01-01", "what": "x", "serious": 0}, {"date": "2026-01-01", "what": "y", "serious": 1}]}`: "",
 		`{"reviews": [{"date": "2026-01-01", "what": "x"}]}`:                                                                  "how many serious defects",
+		`{"reviews": [{"date": "2026-01-01", "what": "x", "serious": null}]}`:                                                 "how many serious defects",
 		`{"reviews": [{"date": "1.2.2026", "what": "x", "serious": 0}]}`:                                                      "no date",
 		`{"reviews": [{"date": "2026-02-01", "serious": 0}, {"date": "2026-01-01", "serious": 1}]}`:                           "behind a newer one",
 		`{"defects": [{"date": "1.2.2026", "what": "x"}]}`:                                                                    "no date",
@@ -222,6 +240,19 @@ func TestEvidenceCheck(t *testing.T) {
 	}
 	if err := ReadJSON(path, &Evidence{}); err == nil || !strings.Contains(err.Error(), "seriuos") {
 		t.Errorf("a misspelled field of a review: %v", err)
+	}
+	for name, text := range map[string]string{
+		"behind a brace too many": `{"reviews": []}, "defects": [{"date": "2026-01-01", "what": "x"}]}`,
+		"reviews twice":           `{"reviews": [{"date": "2026-01-01", "serious": 1}], "reviews": []}`,
+		"serious twice":           `{"reviews": [{"date": "2026-01-01", "serious": 1, "serious": 0}]}`,
+		"Serious and serious":     `{"reviews": [{"date": "2026-01-01", "serious": 1, "Serious": 0}]}`,
+	} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := ReadJSON(path, &Evidence{}); err == nil {
+			t.Errorf("%s: no error", name)
+		}
 	}
 }
 
@@ -284,6 +315,7 @@ func TestLevels(t *testing.T) {
 		{"a critical package", func(_ *Project, r *Results, _ *Evidence) { r.Coverage["a"] = Coverage{100, 89} }, 1},
 		{"a critical package without a result", func(_ *Project, r *Results, _ *Evidence) { delete(r.Coverage, "b") }, 1},
 		{"the profile of the Mac is missing", func(_ *Project, r *Results, _ *Evidence) { r.Profiles = nil }, 1},
+		{"a file in no profile", func(_ *Project, r *Results, _ *Evidence) { r.Unmeasured = []string{"c/x_darwin.go"} }, 1},
 		{"mutants", func(_ *Project, r *Results, _ *Evidence) { r.Mutation["a"].Killed = 47 }, 2},
 		{"mutants of old code", func(_ *Project, r *Results, _ *Evidence) { r.Sources["b"] = "3" }, 2},
 		{"mutants that could not run", func(_ *Project, r *Results, _ *Evidence) { r.Mutation["b"].Error = "x" }, 2},
@@ -300,12 +332,33 @@ func TestLevels(t *testing.T) {
 		{"89 days", func(_ *Project, _ *Results, e *Evidence) { e.RealUseSince = "2026-01-02" }, 3},
 		{"a defect in use", func(_ *Project, _ *Results, e *Evidence) { e.Defects = []Defect{{"2026-02-01", "x"}} }, 3},
 		{"not in use", func(_ *Project, _ *Results, e *Evidence) { e.RealUseSince = "" }, 3},
+		{"not in use, with a defect", func(_ *Project, _ *Results, e *Evidence) {
+			e.RealUseSince, e.Defects = "", []Defect{{Date: "2025-01-01"}}
+		}, 3},
 	} {
 		p, r, e, today := mature()
 		c.do(p, r, e)
 		if got := Level(Conditions(p, r, e, today)); got != c.want {
 			t.Errorf("%s: level %d, want %d", c.name, got, c.want)
 		}
+	}
+}
+
+// Files for another system that no profile covers are named, and the coverage of their packages is unknown.
+func TestUnmeasuredFiles(t *testing.T) {
+	p, r, e, today := mature()
+	r.Unmeasured = []string{"a/x_darwin.go", "c/x_darwin.go"}
+	got := coverage(p, r)
+	if got[0].Value != "75.0 %, without 2 files for another system" || got[1].Value != "2 of 2, without 1 files for another system" ||
+		got[0].State != Unknown || got[1].State != Unknown {
+		t.Errorf("got %+v", got)
+	}
+	if text := Report("x", p, r, e, today); !strings.Contains(text, "no coverage profile:\n\n- `a/x_darwin.go`\n- `c/x_darwin.go`\n") {
+		t.Errorf("report:\n%s", text)
+	}
+	r.Unmeasured = []string{"c/x_darwin.go"}
+	if got := coverage(p, r); got[0].State != Unknown || got[1].State != Met {
+		t.Errorf("not in a critical package: %+v", got)
 	}
 }
 

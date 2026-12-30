@@ -48,8 +48,8 @@ func prepare(args []string) error {
 		return err
 	}
 	goos, goarch, ok := strings.Cut(target, "/")
-	if out == "" || !ok {
-		return errors.New("prepare needs -out DIR, and -target as GOOS/GOARCH")
+	if out == "" || !ok || n < 1 {
+		return errors.New("prepare needs -out DIR, -target as GOOS/GOARCH, and -n of at least 1")
 	}
 	if out, err = filepath.Abs(out); err != nil {
 		return err
@@ -170,6 +170,9 @@ func run(args []string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if jobs < 1 {
+		return errors.New("run needs -j of at least 1")
 	}
 	if dir, err = filepath.Abs(dir); err != nil {
 		return err

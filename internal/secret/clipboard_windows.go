@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -27,6 +28,7 @@ var (
 	procGetClipboardOwner = user32.NewProc("GetClipboardOwner")
 	procGetClipboardSeq   = user32.NewProc("GetClipboardSequenceNumber")
 	procRegisterClipFmt   = user32.NewProc("RegisterClipboardFormatW")
+	procIsFormatAvailable = user32.NewProc("IsClipboardFormatAvailable")
 	kernel32              = windows.NewLazySystemDLL("kernel32.dll")
 	procGlobalAlloc       = kernel32.NewProc("GlobalAlloc")
 	procGlobalLock        = kernel32.NewProc("GlobalLock")
@@ -60,7 +62,17 @@ func Copy(owner windows.HWND, secret []byte) (uint32, error) {
 	if err := copyUTF16(owner, u, true); err != nil {
 		return 0, err
 	}
-	return sequenceOf(owner), nil
+	seq := sequenceOf(owner)
+	lastCopy.Lock()
+	defer lastCopy.Unlock()
+	lastCopy.seq = seq
+	return seq, nil
+}
+
+// lastCopy is the number that the last Copy returned.
+var lastCopy struct {
+	sync.Mutex
+	seq uint32
 }
 
 // errNoText is Copy's error for bytes that would be pasted as something else: no
@@ -85,18 +97,43 @@ func Sequence() uint32 {
 	return uint32(n)
 }
 
+// holds reports whether the clipboard still has the secret that owner put on
+// it at sequence number seq. Another program can add a format without emptying
+// the clipboard: that raises the number, but owner and marks stay.
+func holds(owner windows.HWND, seq uint32) bool {
+	if Sequence() == seq {
+		return true
+	}
+	lastCopy.Lock()
+	last := lastCopy.seq
+	lastCopy.Unlock()
+	return seq == last && sequenceOf(owner) != 0 && marked()
+}
+
+// marked reports whether the clipboard has a format that marks a secret.
+func marked() bool {
+	return slices.ContainsFunc(markFormats, func(name string) bool {
+		format, err := registerFormat(name)
+		if err != nil {
+			return false
+		}
+		r, _, _ := procIsFormatAvailable.Call(format)
+		return r != 0
+	})
+}
+
 // ClearCopy empties the clipboard if it still holds what Copy
 // put on it at sequence number seq; something copied since is left alone.
 // With an error, the secret is still there: the program has to tell the user.
 func ClearCopy(owner windows.HWND, seq uint32) error {
-	if seq == 0 || Sequence() != seq {
+	if seq == 0 || !holds(owner, seq) {
 		return nil
 	}
 	if err := open(owner); err != nil {
 		return err
 	}
 	defer procCloseClipboard.Call()
-	if Sequence() != seq { // while it is open, nobody else can change it
+	if !holds(owner, seq) { // while it is open, nobody else can change it
 		return nil
 	}
 	if r, _, err := procEmptyClipboard.Call(); r == 0 {
@@ -157,19 +194,28 @@ func copyUTF16(owner windows.HWND, u []uint16, secret bool) (err error) {
 func markSecret() error {
 	var zero uint32
 	for _, name := range markFormats {
-		n, err := windows.UTF16PtrFromString(name)
+		format, err := registerFormat(name)
 		if err != nil {
 			return err
-		}
-		format, _, err := procRegisterClipFmt.Call(uintptr(unsafe.Pointer(n)))
-		if format == 0 {
-			return lastErr("RegisterClipboardFormat", err)
 		}
 		if err := setClipboardData(format, unsafe.Pointer(&zero), unsafe.Sizeof(zero)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// registerFormat returns the number of the clipboard format called name.
+func registerFormat(name string) (uintptr, error) {
+	n, err := windows.UTF16PtrFromString(name)
+	if err != nil {
+		return 0, err
+	}
+	format, _, err := procRegisterClipFmt.Call(uintptr(unsafe.Pointer(n)))
+	if format == 0 {
+		return 0, lastErr("RegisterClipboardFormat", err)
+	}
+	return format, nil
 }
 
 // setClipboardData copies size bytes at p to the open clipboard as format.

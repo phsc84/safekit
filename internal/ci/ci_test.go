@@ -29,6 +29,8 @@ func TestConfigRefusesWhatItCannotUse(t *testing.T) {
 	for name, text := range map[string]string{
 		"unknown field":   `{"out": "o", "fuzztime": "30s", "fuzz": true}`,
 		"no out":          `{"fuzztime": "30s"}`,
+		"out is all":      `{"out": "./", "fuzztime": "30s"}`,
+		"out is above":    `{"out": "a/../..", "fuzztime": "30s"}`,
 		"no fuzztime":     `{"out": "o"}`,
 		"no time":         `{"out": "o", "fuzztime": "0s"}`,
 		"fuzztime":        `{"out": "o", "fuzztime": "long"}`,
@@ -43,6 +45,31 @@ func TestConfigRefusesWhatItCannotUse(t *testing.T) {
 		if code := Main([]string{"gui"}); code != 2 {
 			t.Errorf("%s: exit code %d, want 2", name, code)
 		}
+	}
+}
+
+// A folder the runner did not make is never emptied.
+func TestOutKeepsTheFilesOfOthers(t *testing.T) {
+	t.Setenv("GITHUB_ACTIONS", "")
+	const step = `{"out": "sandbox/ci", "fuzztime": "30s", "steps": [{"job": "gui", "name": "good", "run": ["go", "version"]}]}`
+	root := project(t, map[string]string{"scripts/ci/ci.json": step, "gui/work.txt": "mine", "sandbox/ci/gui/old.log": "of a runner before the mark"})
+	if code := Main([]string{"-out", ".", "gui"}); code != 2 {
+		t.Errorf("exit code %d, want 2", code)
+	}
+	if b, err := os.ReadFile(filepath.Join(root, "gui", "work.txt")); string(b) != "mine" {
+		t.Errorf("the file is gone: %v", err)
+	}
+	if entries, err := os.ReadDir(filepath.Join(root, "gui")); len(entries) != 1 {
+		t.Errorf("written into the folder: %v, %v", entries, err)
+	}
+	other := t.TempDir()
+	for _, out := range []string{"", other, other} { // the second time, other has the logs of the first
+		if code := Main([]string{"-out", out, "gui"}); code != 0 {
+			t.Errorf("-out %q: exit code %d", out, code)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "sandbox", "ci", "gui", "old.log")); err == nil {
+		t.Error("the folder of ci.json is not emptied")
 	}
 }
 
@@ -160,11 +187,22 @@ func TestTheFuzzJob(t *testing.T) {
 	root := project(t, map[string]string{
 		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc FuzzBad(f *testing.F) {\n\tf.Fuzz(func(t *testing.T, n int) {\n\t\tif n != 0 {\n\t\t\tt.Error(\"not zero\")\n\t\t}\n\t})\n}\n\nfunc FuzzGood(f *testing.F) { f.Fuzz(func(*testing.T, int) {}) }\n",
 	})
-	r, err := newRunner("", time.Second)
+	r, err := newRunner("", time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res := r.job("fuzz"); !slices.Equal(res.Failed, []string{"fuzz"}) || len(res.Notes) != 1 || !strings.Contains(res.Notes[0], "FuzzBad") {
+	if res := r.job("fuzz"); !slices.Equal(res.Failed, []string{"fuzz"}) || len(r.failures) != 2 || !strings.Contains(r.failures[1].Message, "FuzzGood tried no input in 1ms") {
+		t.Errorf("without time for a single input: %+v, %+v", res, r.failures)
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, "FuzzBad tried no input in 1ms") {
+		t.Errorf("printed\n%s", out)
+	}
+	res := check.JobResult{}
+	for r.fuzztime = time.Second; r.fuzztime < 2*time.Minute && len(res.Notes) == 0; r.fuzztime *= 3 { // a busy computer needs longer
+		testproject.Printed(t)
+		res = r.job("fuzz")
+	}
+	if !slices.Equal(res.Failed, []string{"fuzz"}) || len(res.Notes) != 1 || !strings.Contains(res.Notes[0], "FuzzBad") {
 		t.Errorf("%+v", res)
 	}
 	if !slices.ContainsFunc(r.failures, func(a check.Annotation) bool { return a.Title == "fuzz FuzzBad" && strings.Contains(a.Message, "FAIL") }) {

@@ -197,7 +197,7 @@ func (p *Panel) AccessLabel(label string, style TextStyle, color Color) win32.HW
 	return p.add(child{style: style, color: color, styled: true, cuts: true}, "STATIC", label, win32.SS_ENDELLIPSIS, 0)
 }
 
-// Radio creates a radio button; one after the other they form a group, which first starts.
+// Radio creates a radio button; & marks its access key. One after the other they form a group, which first starts.
 func (p *Panel) Radio(label string, first bool, id uintptr) win32.HWND {
 	style := uint32(win32.BS_AUTORADIOBUTTON)
 	if first {

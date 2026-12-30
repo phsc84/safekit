@@ -37,6 +37,18 @@ func FuzzTargets(r io.Reader) ([]FuzzTarget, error) {
 	return targets, sc.Err()
 }
 
+var (
+	fuzzProgress = regexp.MustCompile(`(?m)^fuzz: elapsed: `)
+	fuzzTried    = regexp.MustCompile(`(?m)^fuzz: elapsed: .*, execs: [1-9]`)
+)
+
+// TriedNothing reports whether the time of a fuzz run was over before it had
+// tried an input: go test calls that a pass. A target that skips itself, or
+// has no f.Fuzz, shows no progress and is none.
+func TriedNothing(output string) bool {
+	return fuzzProgress.MatchString(output) && !fuzzTried.MatchString(output)
+}
+
 var failingInput = regexp.MustCompile(`Failing input written to (\S+)`)
 
 // FailingInputs returns the paths of the failing inputs a fuzz run wrote,

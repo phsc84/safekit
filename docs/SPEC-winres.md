@@ -26,7 +26,7 @@ The programs are built the same way: the version is set in one place, and the ex
 |---|---|
 | WR-1 | `go tool winres version -release` prints the number: `2.4.0`. |
 | WR-2 | `go tool winres version` names a development build: `2.4.0+dev.20261226T1010Z.5c924b2`, with the time of the commit in UTC and the commit. The number is that of the last release until the next one raises it. |
-| WR-3 | With uncommitted or untracked files the version ends in `.modified` and has the time of the build. |
+| WR-3 | With uncommitted or untracked files, or in a workspace (`go.work`), the version ends in `.modified` and has the time of the build. |
 | WR-4 | `go tool winres make -version V -o FILE` writes the object file. `V` must belong to the number in the settings. |
 | WR-5 | `FILE` is in the folder of the `main` package and named `rsrc_windows_amd64.syso`; `go build` links it in for that system only. Git ignores it: each build makes it anew. |
 | WR-6 | The same input gives the same bytes. |
