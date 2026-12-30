@@ -40,7 +40,6 @@ type Program struct {
 // module is what go list says about a module.
 type module struct {
 	Path, Version, Dir string
-	Main               bool
 	Replace            *module
 	// folders are those of its packages, and of the files embedded in them, that are built in.
 	folders []string
@@ -136,6 +135,12 @@ func modules(root string) ([]module, error) {
 	if err != nil {
 		return nil, err
 	}
+	// In a workspace, go list calls each of its modules a main module, but only this one is the project's own.
+	name, err := goCommand(root, []string{"GOWORK=off"}, "list", "-m")
+	if err != nil {
+		return nil, err
+	}
+	own := strings.TrimSpace(string(name))
 	var mods []module
 	for _, p := range s.Programs {
 		goos, goarch, _ := strings.Cut(p.System, "/")
@@ -143,7 +148,7 @@ func modules(root string) ([]module, error) {
 		if err != nil {
 			return nil, err
 		}
-		if mods, err = decode(mods, b); err != nil {
+		if mods, err = decode(mods, b, own); err != nil {
 			return nil, err
 		}
 	}
@@ -153,7 +158,7 @@ func modules(root string) ([]module, error) {
 
 // decode adds Go and the modules in the output of go list to mods, each once,
 // without the project's own.
-func decode(mods []module, b []byte) ([]module, error) {
+func decode(mods []module, b []byte, own string) ([]module, error) {
 	for d := json.NewDecoder(bytes.NewReader(b)); ; {
 		var p struct {
 			Module     *module
@@ -170,7 +175,7 @@ func decode(mods []module, b []byte) ([]module, error) {
 		switch {
 		case p.Standard:
 			m = &module{Path: goName, Dir: p.Root}
-		case m == nil || m.Main:
+		case m == nil || m.Path == own:
 			continue
 		case m.Replace != nil:
 			m.Dir = m.Replace.Dir

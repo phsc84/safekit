@@ -85,15 +85,15 @@ func TestCompare(t *testing.T) {
 }
 
 func TestDecode(t *testing.T) {
-	mods, err := decode(nil, []byte(`{} {"Module":{"Path":"own","Main":true}} {"Module":{"Path":"a","Dir":"x","Replace":{"Path":"../a","Dir":"y"}}}`))
+	mods, err := decode(nil, []byte(`{} {"Module":{"Path":"own","Main":true}} {"Module":{"Path":"a","Dir":"x","Replace":{"Path":"../a","Dir":"y"}}}`), "own")
 	if err != nil || len(mods) != 1 || mods[0].Path != "a" || mods[0].Dir != "y" {
 		t.Errorf("%v, %v", mods, err)
 	}
-	mods, err = decode(mods, []byte(`{"Standard":true,"Root":"go","Dir":"go/src/fmt"} {"Dir":"y/b","EmbedFiles":["f/x"],"Module":{"Path":"a","Dir":"y"}}`))
+	mods, err = decode(mods, []byte(`{"Standard":true,"Root":"go","Dir":"go/src/fmt"} {"Dir":"y/b","EmbedFiles":["f/x"],"Module":{"Path":"a","Dir":"y"}}`), "own")
 	if err != nil || len(mods) != 2 || len(mods[0].folders) != 3 || mods[0].folders[2] != filepath.Join("y", "b", "f") || mods[1].Path != goName || mods[1].Dir != "go" {
 		t.Errorf("%+v, %v", mods, err)
 	}
-	if _, err := decode(nil, []byte("{")); err == nil {
+	if _, err := decode(nil, []byte("{"), "own"); err == nil {
 		t.Error("broken output is no error")
 	}
 }
@@ -176,6 +176,31 @@ func TestRun(t *testing.T) {
 		if err := Run(args, &out); err == nil || !strings.HasPrefix(err.Error(), "usage") {
 			t.Errorf("%v: %v", args, err)
 		}
+	}
+}
+
+// The other modules of a workspace are those of someone else, as without it.
+func TestWorkspace(t *testing.T) {
+	t.Chdir(t.TempDir())
+	t.Setenv("GOWORK", "")
+	put(t, "go.work", "go 1.27\n\nuse (\n\t./own\n\t./dep\n)\n")
+	put(t, "dep/go.mod", "module example.com/dep\n\ngo 1.27\n")
+	put(t, "dep/dep.go", "package dep\n")
+	put(t, "dep/LICENSE", "the licence of dep")
+	put(t, "own/go.mod", "module own\n\ngo 1.27\n\nrequire example.com/dep v1.0.0\n")
+	put(t, "own/cmd/p/main.go", "package main\n\nimport _ \"example.com/dep\"\n\nfunc main() {}\n")
+	put(t, "own/scripts/licences.json", `{"programs":[{"system":"windows/amd64","package":"./cmd/p"}]}`)
+	put(t, "own/THIRD_PARTY_LICENSES", "example.com/dep   MIT\n")
+	t.Chdir("own")
+	var out bytes.Buffer
+	if err := Run([]string{"check"}, &out); err != nil || !strings.Contains(out.String(), "names all 1 modules") {
+		t.Errorf("%s, %v", out.String(), err)
+	}
+	if err := Run([]string{"write", "texts.txt"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile("texts.txt"); err != nil || !strings.Contains(string(b), "example.com/dep: LICENSE\n") {
+		t.Errorf("no licence of the other module: %v", err)
 	}
 }
 

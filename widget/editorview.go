@@ -113,7 +113,7 @@ func (v *editorView) read() {
 		return
 	}
 	v.stale = false
-	held := lineEnds.Replace(win32.Text(v.field))
+	held := lineEnds.Replace(win32.UnitText(v.field))
 	v.held = held
 	v.marks = marksOf(strings.Split(held, "\n"), v.saved, v.first)
 	text := utf16.Encode([]rune(held))

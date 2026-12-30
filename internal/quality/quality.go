@@ -70,7 +70,7 @@ func open() (*repo, error) {
 		return nil, err
 	}
 	r := &repo{root: filepath.Dir(strings.TrimSpace(mod))}
-	name, err := output(r.root, nil, "go", "list", "-m")
+	name, err := output(r.root, []string{"GOWORK=off"}, "go", "list", "-m") // a workspace would name all of its modules
 	if err != nil {
 		return nil, err
 	}

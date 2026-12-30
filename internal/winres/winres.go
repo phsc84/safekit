@@ -64,7 +64,11 @@ func Run(args []string, out io.Writer) error {
 		}
 		v := s.Version
 		if !*release {
-			if v, err = devVersion(s.Version, git, time.Now()); err != nil {
+			changed, err := workspace()
+			if err != nil {
+				return err
+			}
+			if v, err = devVersion(s.Version, changed, git, time.Now()); err != nil {
 				return err
 			}
 		}

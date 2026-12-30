@@ -100,6 +100,21 @@ func TestFuzzTargets(t *testing.T) {
 	}
 }
 
+func TestTriedNothing(t *testing.T) {
+	t.Parallel()
+	const none = "fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed\nfuzz: elapsed: 3s, execs: 0 (0/sec), new interesting: 0 (total: 0)\n"
+	for out, want := range map[string]bool{
+		none + "PASS\n": true,
+		"fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed\nPASS\n":              true,
+		none + "fuzz: elapsed: 6s, execs: 10 (3/sec), new interesting: 0 (total: 0)\nPASS\n": false,
+		"PASS\n": false, // it skips itself
+	} {
+		if got := TriedNothing(out); got != want {
+			t.Errorf("%q: %v", out, got)
+		}
+	}
+}
+
 func TestFailingInputs(t *testing.T) {
 	t.Parallel()
 

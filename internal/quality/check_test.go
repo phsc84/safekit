@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -189,6 +190,27 @@ func TestCoverageProfileThatCannotBeRead(t *testing.T) {
 		if err := r.coverage(map[string]string{"gui": file}); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", file, err)
 		}
+	}
+}
+
+// In a workspace the project is still the one of the folder, and a new file counts whatever the settings of Git say.
+func TestWorkspaceAndNewFiles(t *testing.T) {
+	small(t, map[string]string{"other/go.mod": "module ex.org/other\n\ngo 1.27\n", "go.work": "go 1.27\n\nuse (\n\t.\n\t./other\n)\n"})
+	testproject.Commit(t)
+	t.Setenv("GOWORK", "")
+	r, err := open()
+	if err != nil || r.module != "ex.org/m" {
+		t.Fatalf("%+v, %v", r, err)
+	}
+	if out, err := exec.Command("git", "config", "status.showUntrackedFiles", "no").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if id, err := r.commit(); err != nil || strings.Contains(id, "changes") {
+		t.Errorf("nothing is changed: %q, %v", id, err)
+	}
+	testproject.Write(t, ".", map[string]string{"a/new.go": "package a\n"})
+	if id, err := r.commit(); err != nil || !strings.HasSuffix(id, " with changes") {
+		t.Errorf("with a new file: %q, %v", id, err)
 	}
 }
 

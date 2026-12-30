@@ -72,7 +72,8 @@ func (r *repo) commit() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	changed, err := output(r.root, nil, "git", "status", "--porcelain", "--", ".", ":!docs/quality")
+	// The settings of the user could hide new files.
+	changed, err := output(r.root, nil, "git", "status", "--porcelain", "--untracked-files=normal", "--", ".", ":!docs/quality")
 	if err != nil {
 		return "", err
 	}

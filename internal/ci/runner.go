@@ -65,11 +65,14 @@ func newRunner(out string, fuzztime time.Duration) (*runner, error) {
 		out = filepath.Join(r.root, out)
 	}
 	r.out = out
-	mod, err := r.output("go", "list", "-m")
+	list := r.command(false, "go", "list", "-m")
+	list.Env = append(list.Env, "GOWORK=off") // a workspace would name all of its modules
+	list.Stderr = os.Stderr
+	mod, err := list.Output()
 	if err != nil {
 		return nil, fmt.Errorf("go list -m: %w", err)
 	}
-	r.module = strings.TrimSpace(mod)
+	r.module = strings.TrimSpace(string(mod))
 	return r, nil
 }
 

@@ -187,11 +187,22 @@ func TestTheFuzzJob(t *testing.T) {
 	root := project(t, map[string]string{
 		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc FuzzBad(f *testing.F) {\n\tf.Fuzz(func(t *testing.T, n int) {\n\t\tif n != 0 {\n\t\t\tt.Error(\"not zero\")\n\t\t}\n\t})\n}\n\nfunc FuzzGood(f *testing.F) { f.Fuzz(func(*testing.T, int) {}) }\n",
 	})
-	r, err := newRunner("", time.Second)
+	r, err := newRunner("", time.Millisecond)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res := r.job("fuzz"); !slices.Equal(res.Failed, []string{"fuzz"}) || len(res.Notes) != 1 || !strings.Contains(res.Notes[0], "FuzzBad") {
+	if res := r.job("fuzz"); !slices.Equal(res.Failed, []string{"fuzz"}) || len(r.failures) != 2 || !strings.Contains(r.failures[1].Message, "FuzzGood tried no input in 1ms") {
+		t.Errorf("without time for a single input: %+v, %+v", res, r.failures)
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, "FuzzBad tried no input in 1ms") {
+		t.Errorf("printed\n%s", out)
+	}
+	res := check.JobResult{}
+	for r.fuzztime = time.Second; r.fuzztime < 2*time.Minute && len(res.Notes) == 0; r.fuzztime *= 3 { // a busy computer needs longer
+		testproject.Printed(t)
+		res = r.job("fuzz")
+	}
+	if !slices.Equal(res.Failed, []string{"fuzz"}) || len(res.Notes) != 1 || !strings.Contains(res.Notes[0], "FuzzBad") {
 		t.Errorf("%+v", res)
 	}
 	if !slices.ContainsFunc(r.failures, func(a check.Annotation) bool { return a.Title == "fuzz FuzzBad" && strings.Contains(a.Message, "FAIL") }) {

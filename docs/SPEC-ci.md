@@ -70,7 +70,7 @@ Four checks at a time; each shows its output when it has ended. For every target
 
 ### 6.4 fuzz
 
-The runner lists the targets itself (`go test -list '^Fuzz'`) and fuzzes one after the other. No target found is a failure: the listing broke. A project without targets leaves the job out of its workflow.
+The runner lists the targets itself (`go test -list '^Fuzz'`) and fuzzes one after the other. No target found is a failure: the listing broke. So is a target whose time was over before it had tried an input, which `go test` calls a pass. A project without targets leaves the job out of its workflow.
 
 ### 6.5 gui
 

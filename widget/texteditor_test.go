@@ -5,6 +5,7 @@ package widget
 import (
 	"strings"
 	"testing"
+	"unsafe"
 
 	"github.com/phsc84/safekit/win32"
 )
@@ -101,6 +102,26 @@ func TestTextEditorTab(t *testing.T) {
 	e.tab()
 	if got := e.Text(); got != "  one\n  two\nthree\nTwo\n" {
 		t.Errorf("Tab while it is read only: %q", got)
+	}
+}
+
+// A paste or an input method can leave half of a character. It counts as one, or Tab would replace other text than
+// what is selected.
+func TestTextEditorWithHalfACharacter(t *testing.T) {
+	e := testEditor(t)
+	e.SetText("x: \na: 1\nb: 2\nc: 3\n")
+	win32.SelectRange(e.Field(), 3, 3)
+	half := []uint16{0xD83D, 0}
+	win32.SendMessage(e.Field(), win32.EM_REPLACESEL, 1, uintptr(unsafe.Pointer(&half[0])))
+	win32.SelectRange(e.Field(), 5, 14)
+	e.tab()
+	if got := e.Text(); got != "x: \uFFFD\n  a: 1\n  b: 2\nc: 3\n" {
+		t.Errorf("Tab: %q", got)
+	}
+	win32.SetText(e.Find(), "c: 3")
+	e.Search(false)
+	if from, to := win32.TextRange(e.Field()); from != 19 || to != 23 {
+		t.Errorf("found at %d to %d", from, to)
 	}
 }
 

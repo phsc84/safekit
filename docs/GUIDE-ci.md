@@ -140,7 +140,7 @@ Remove-Item Env:CGO_ENABLED
 
 Fuzzing tests a parser with random inputs. Starting from the seed inputs of a target (`func FuzzX(f *testing.F)`), the fuzzer changes bytes, cuts and repeats parts, thousands of times per second, and fails when it finds an input that breaks the target's property: a panic, a hang, or a check of the target (e.g. "decoding what was encoded gives the same").
 
-`go tool ci fuzz` finds every target by itself and fuzzes each for the time in `fuzztime` of `ci.json`; it fails when it finds none, since that means the listing broke. A new parser of untrusted bytes gets a target in the same commit.
+`go tool ci fuzz` finds every target by itself and fuzzes each for the time in `fuzztime` of `ci.json`; it fails when it finds none, since that means the listing broke. "tried no input" means that the time was over before the fuzzer had started: give it more with `-fuzztime`. A new parser of untrusted bytes gets a target in the same commit.
 
 **On the PC:**
 

@@ -301,6 +301,15 @@ func TestRunnerFromAnotherFolder(t *testing.T) {
 
 // What kept a command from running is never lost: else a job that checked
 // nothing would pass.
+// In a workspace the module is still the one of the folder.
+func TestRunnerInAWorkspace(t *testing.T) {
+	project(t, map[string]string{"other/go.mod": "module ex.org/other\n\ngo 1.27\n", "go.work": "go 1.27\n\nuse (\n\t.\n\t./other\n)\n"})
+	t.Setenv("GOWORK", "")
+	if r, err := newRunner("", 0); err != nil || r.module != "ex.org/m" {
+		t.Errorf("%+v, %v", r, err)
+	}
+}
+
 func TestErrorsOfTheSetup(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "")
 	project(t, map[string]string{"file": ""})

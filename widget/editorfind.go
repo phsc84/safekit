@@ -42,7 +42,7 @@ func (e *TextEditor) newFind() {
 func (e *TextEditor) findCommand(id, code uint16) bool {
 	switch {
 	case id == idEditorFind && code == win32.EN_CHANGE:
-		e.view.find = win32.Text(e.find)
+		e.view.find = win32.UnitText(e.find)
 		e.view.changed()
 		e.showCount()
 	case id == idEditorClear && code == win32.BN_CLICKED:

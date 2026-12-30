@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"runtime"
+	"unicode/utf16"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -94,6 +95,10 @@ func Text(hwnd HWND) string {
 	buf := secret.Buffer(hwnd)
 	return windows.UTF16ToString(buf)
 }
+
+// UnitText is Text for code that counts positions as the control does. Half of a character, which a paste or an
+// input method can leave, becomes U+FFFD, which has one UTF-16 unit too; in the result of Text it is no valid UTF-8.
+func UnitText(hwnd HWND) string { return string(utf16.Decode(secret.Buffer(hwnd))) }
 
 // Style returns the window style of hwnd.
 func Style(hwnd HWND) uint32 {

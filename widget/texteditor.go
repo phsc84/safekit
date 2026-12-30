@@ -211,7 +211,7 @@ func (e *TextEditor) showState() {
 }
 
 // Text returns the text as it is to be saved, with the line ends of the text that SetText or Saved was given.
-func (e *TextEditor) Text() string { return e.src.back(win32.Text(e.field)) }
+func (e *TextEditor) Text() string { return e.src.back(win32.UnitText(e.field)) }
 
 // Changed reports whether the text differs from the one that SetText or Saved was given.
 func (e *TextEditor) Changed() bool { return e.Text() != e.src.orig }
@@ -276,7 +276,7 @@ func (e *TextEditor) Key(vk uintptr) bool {
 }
 
 // shown is the text in the field, with \n.
-func (e *TextEditor) shown() string { return lineEnds.Replace(win32.Text(e.field)) }
+func (e *TextEditor) shown() string { return lineEnds.Replace(win32.UnitText(e.field)) }
 
 func (e *TextEditor) showPosition() {
 	from, to := win32.TextRange(e.field)
