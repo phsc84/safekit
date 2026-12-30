@@ -34,4 +34,6 @@ The project needs `scripts/ci/ci.json`, `scripts/licences.json` (for a program) 
 2. To try a change in a program before a release, add a workspace in the program's folder, which Git must not get: `go work init . ..\safekit`. Never put a `go.work` in the folder above the repositories, where it counts for all of them.
 3. Release: an annotated tag `vX.Y.Z` on `main`. A published version can never be changed or used again, because Go's module proxy keeps it; a mistake gets the next number. Then update the three programs: `go get -tool ...@vX.Y.Z`.
 
+How good the code has to be, and how that is measured: [docs/SPEC-quality.md](docs/SPEC-quality.md); the current state is in [docs/quality/REPORT.md](docs/quality/REPORT.md). `go run ./cmd/quality check` measures again.
+
 License: [GPL-3.0](LICENSE).

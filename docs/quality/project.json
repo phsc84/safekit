@@ -1,5 +1,5 @@
 {
-  "gate": "CI on every push",
+  "gate": "CI (`static`, `test`, `race`) on every push, required for `main`",
   "targets": ["windows/amd64", "darwin/arm64"],
   "tools": {
     "staticcheck": "honnef.co/go/tools/cmd/staticcheck@v0.8.2",
@@ -9,7 +9,7 @@
   "deadcodeAllowed": "^(win32|widget|guitest)/",
   "skip": [],
   "support": ["cmd", "guitest"],
-  "critical": ["internal/check", "internal/measure"],
+  "critical": ["internal/check", "internal/ci", "internal/licences", "internal/measure", "internal/quality", "widget"],
   "exceptions": [
     {"name": "widget/tiles.go TileView.message", "measure": "complexity", "value": 61, "reason": "One list: a case per message of Windows; taken over from DeskSafe"},
     {"name": "widget/tiles.go TileView.message", "measure": "lines", "value": 141, "reason": "One list: a case per message of Windows; taken over from DeskSafe"},
