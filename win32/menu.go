@@ -4,12 +4,7 @@ package win32
 
 //lint:file-ignore ST1003 names follow the Windows SDK headers, so they match the Win32 documentation
 
-import (
-	"fmt"
-	"unsafe"
-
-	"golang.org/x/sys/windows"
-)
+import "unsafe"
 
 var (
 	procCreatePopupMenu  = user32.NewProc("CreatePopupMenu")
@@ -17,33 +12,19 @@ var (
 	procTrackPopupMenuEx = user32.NewProc("TrackPopupMenuEx")
 	procDestroyMenu      = user32.NewProc("DestroyMenu")
 	procGetCursorPosM    = user32.NewProc("GetCursorPos")
-	procOpenClipboard    = user32.NewProc("OpenClipboard")
-	procEmptyClipboard   = user32.NewProc("EmptyClipboard")
-	procSetClipboardData = user32.NewProc("SetClipboardData")
-	procCloseClipboard   = user32.NewProc("CloseClipboard")
-	procGetClipboardSeq  = user32.NewProc("GetClipboardSequenceNumber")
-	procRegisterClipFmt  = user32.NewProc("RegisterClipboardFormatW")
 	procSetCapture       = user32.NewProc("SetCapture")
 	procReleaseCapture   = user32.NewProc("ReleaseCapture")
 	procSetCursor        = user32.NewProc("SetCursor")
 	procScreenToClient   = user32.NewProc("ScreenToClient")
 	procClientToScreen   = user32.NewProc("ClientToScreen")
-	kernel32Global       = windows.NewLazySystemDLL("kernel32.dll")
-	procGlobalAlloc      = kernel32Global.NewProc("GlobalAlloc")
-	procGlobalLock       = kernel32Global.NewProc("GlobalLock")
-	procGlobalUnlock     = kernel32Global.NewProc("GlobalUnlock")
-	procGlobalFree       = kernel32Global.NewProc("GlobalFree")
-	procRtlMoveMemory    = kernel32Global.NewProc("RtlMoveMemory")
 )
 
 const (
-	mfString      = 0x0000
-	mfGrayed      = 0x0001
-	mfSeparator   = 0x0800
-	tpmReturnCmd  = 0x0100
-	tpmRightBtn   = 0x0002
-	cfUnicodeText = 13
-	gmemMoveable  = 0x0002
+	mfString     = 0x0000
+	mfGrayed     = 0x0001
+	mfSeparator  = 0x0800
+	tpmReturnCmd = 0x0100
+	tpmRightBtn  = 0x0002
 
 	// Combo box (drop-down list).
 	CBS_DROPDOWNLIST = 0x0003
@@ -107,104 +88,6 @@ func ScreenToClient(hwnd HWND, pt Point) Point {
 func ClientToScreen(hwnd HWND, pt Point) Point {
 	procClientToScreen.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&pt)))
 	return pt
-}
-
-// CopyText puts text on the clipboard.
-func CopyText(owner HWND, text string) error {
-	u, err := windows.UTF16FromString(text)
-	if err != nil {
-		return err
-	}
-	return copyUTF16(owner, u, false)
-}
-
-// CopySecret puts a secret, given as UTF-8 bytes, on the clipboard, marked
-// so that Windows keeps it out of the clipboard history and the cloud
-// clipboard, and clipboard monitors leave it alone. It zeroes its UTF-16
-// copy afterwards; the clipboard keeps its own. It returns the clipboard's
-// sequence number with the secret on it, for ClearSecretCopy.
-func CopySecret(owner HWND, secret []byte) (uint32, error) {
-	u := secretUTF16(secret)
-	defer clear(u)
-	if err := copyUTF16(owner, u, true); err != nil {
-		return 0, err
-	}
-	return ClipboardSequence(), nil
-}
-
-// ClipboardSequence returns the clipboard's sequence number, which Windows
-// raises whenever its content changes.
-func ClipboardSequence() uint32 {
-	n, _, _ := procGetClipboardSeq.Call()
-	return uint32(n)
-}
-
-// ClearSecretCopy empties the clipboard if it still holds what CopySecret
-// put on it at sequence number seq; something copied since is left alone.
-// It reports whether it emptied it.
-func ClearSecretCopy(owner HWND, seq uint32) bool {
-	if seq == 0 || ClipboardSequence() != seq {
-		return false
-	}
-	if r, _, _ := procOpenClipboard.Call(uintptr(owner)); r == 0 {
-		return false
-	}
-	defer procCloseClipboard.Call()
-	r, _, _ := procEmptyClipboard.Call()
-	return r != 0
-}
-
-// Clipboard formats that mark a secret; their value is a DWORD 0.
-var secretClipboardFormats = []string{"ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"}
-
-// copyUTF16 puts the NUL-terminated text u on the clipboard.
-func copyUTF16(owner HWND, u []uint16, secret bool) error {
-	if r, _, err := procOpenClipboard.Call(uintptr(owner)); r == 0 {
-		return lastErr("OpenClipboard", err)
-	}
-	defer procCloseClipboard.Call()
-	procEmptyClipboard.Call()
-	if err := setClipboardData(cfUnicodeText, unsafe.Pointer(&u[0]), uintptr(len(u)*2)); err != nil {
-		return err
-	}
-	if !secret {
-		return nil
-	}
-	var zero uint32
-	for _, name := range secretClipboardFormats {
-		n, err := windows.UTF16PtrFromString(name)
-		if err != nil {
-			return err
-		}
-		format, _, err := procRegisterClipFmt.Call(uintptr(unsafe.Pointer(n)))
-		if format == 0 {
-			return lastErr("RegisterClipboardFormat", err)
-		}
-		if err := setClipboardData(format, unsafe.Pointer(&zero), unsafe.Sizeof(zero)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// setClipboardData copies size bytes at p to the open clipboard as format.
-func setClipboardData(format uintptr, p unsafe.Pointer, size uintptr) error {
-	h, _, err := procGlobalAlloc.Call(gmemMoveable, size)
-	if h == 0 {
-		return lastErr("GlobalAlloc", err)
-	}
-	dst, _, _ := procGlobalLock.Call(h)
-	if dst == 0 {
-		procGlobalFree.Call(h)
-		return fmt.Errorf("GlobalLock failed")
-	}
-	procRtlMoveMemory.Call(dst, uintptr(p), size)
-	procGlobalUnlock.Call(h)
-	if r, _, err := procSetClipboardData.Call(format, h); r == 0 {
-		procGlobalFree.Call(h)
-		return lastErr("SetClipboardData", err)
-	}
-	return nil
 }
 
 // SetCapture sends the mouse input to hwnd until ReleaseCapture.
