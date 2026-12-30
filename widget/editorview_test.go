@@ -202,15 +202,18 @@ func TestTextEditorIsQuick(t *testing.T) {
 	e := shownEditor(t, text)
 	quick := func(what string, do func()) {
 		t.Helper()
-		start := time.Now()
+		// The fastest of ten: other test programs that run at the same time
+		// slow down some of them, slow code slows down all.
+		var took []time.Duration
 		for range 10 {
+			start := time.Now()
 			do()
 			settle()
+			took = append(took, time.Since(start))
 		}
-		each := time.Since(start) / 10
-		t.Logf("%s: %v", what, each)
-		if each > 250*time.Millisecond { // far above what it takes, for a slow runner
-			t.Errorf("%s takes %v", what, each)
+		t.Logf("%s: %v", what, took)
+		if fastest := slices.Min(took); fastest > 250*time.Millisecond { // far above what it takes, for a slow runner
+			t.Errorf("%s takes %v", what, fastest)
 		}
 	}
 	notch := -win32.WHEEL_DELTA
