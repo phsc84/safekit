@@ -1,5 +1,5 @@
 {
-  "commit": "7dd79e9",
+  "commit": "b54f510",
   "date": "2026-12-30",
   "checks": {
     "deadcode": [],
@@ -10,8 +10,8 @@
     "vet": []
   },
   "size": {
-    "files": 95,
-    "functions": 713,
+    "files": 100,
+    "functions": 727,
     "over": [
       {
         "name": "widget/tiles.go TileView.message",
@@ -57,11 +57,11 @@
     },
     "internal/ci": {
       "statements": 363,
-      "reached": 258
+      "reached": 343
     },
     "internal/licences": {
       "statements": 114,
-      "reached": 102
+      "reached": 108
     },
     "internal/measure": {
       "statements": 435,
@@ -69,7 +69,15 @@
     },
     "internal/quality": {
       "statements": 539,
-      "reached": 168
+      "reached": 490
+    },
+    "internal/secret": {
+      "statements": 125,
+      "reached": 118
+    },
+    "internal/testproject": {
+      "statements": 34,
+      "reached": 0
     },
     "internal/winres": {
       "statements": 205,
@@ -80,18 +88,19 @@
       "reached": 2012
     },
     "win32": {
-      "statements": 1034,
-      "reached": 130
+      "statements": 920,
+      "reached": 65
     }
   },
   "profiles": null,
   "mutation": null,
   "sources": {
     "internal/check": "f4c637d86ef973ce",
-    "internal/ci": "77cbb253b99d1b52",
-    "internal/licences": "fedb4b70ebe4e4e1",
+    "internal/ci": "ef5ef09ad629469d",
+    "internal/licences": "199191dbfda16970",
     "internal/measure": "b9e98588432ddf43",
-    "internal/quality": "4d9a91753bc0880c",
+    "internal/quality": "22d9b488bac5b170",
+    "internal/secret": "11f30262a1d591c6",
     "widget": "137a58542a2f0995"
   },
   "tests": []
