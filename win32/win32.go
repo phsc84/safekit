@@ -410,7 +410,7 @@ func SetBkModeTransparent(hdc uintptr) { procSetBkMode.Call(hdc, TRANSPARENT) }
 
 // MessageBox shows a message box owned by hwnd (may be 0).
 func MessageBox(hwnd HWND, text, caption string, flags uint32) {
-	windows.MessageBox(hwnd, UTF16(text), UTF16(caption), flags) //nolint:errcheck
+	windows.MessageBox(hwnd, UTF16(Lines(text)), UTF16(caption), flags) //nolint:errcheck
 }
 
 // ShellOpen opens a file or folder with its default application.

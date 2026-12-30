@@ -173,10 +173,10 @@ func RoundRect(hdc uintptr, r Rect, diameter int32) {
 }
 
 // DrawText draws text in r with DT_ flags; with DT_CALCRECT it measures
-// instead and returns the rectangle the text needs. With DT_SINGLELINE it
-// draws the text as OneLine gives it.
+// instead and returns the rectangle the text needs. It draws the text as
+// Lines gives it, with DT_SINGLELINE as OneLine does.
 func DrawText(hdc uintptr, text string, r Rect, flags uint32) Rect {
-	if flags&DT_SINGLELINE != 0 {
+	if text = Lines(text); flags&DT_SINGLELINE != 0 {
 		text = OneLine(text)
 	}
 	s := utf16Of(text)

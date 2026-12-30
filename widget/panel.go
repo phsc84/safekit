@@ -256,7 +256,7 @@ func (p *Panel) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) (ui
 // what the owner of the panel wants to know.
 func (p *Panel) notify(hdr *win32.NMHdr) uintptr {
 	if hdr.Code == win32.TTN_GETDISPINFOW && p.tip != 0 && hdr.HwndFrom == p.tip {
-		p.tipText = win32.UTF16(p.tipOf(win32.HWND(hdr.IDFrom)))
+		p.tipText = win32.UTF16(win32.Lines(p.tipOf(win32.HWND(hdr.IDFrom))))
 		win32.TooltipTextOf(hdr).Text = p.tipText
 		return 0
 	}

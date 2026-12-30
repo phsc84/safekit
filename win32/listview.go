@@ -454,7 +454,7 @@ func (n *NMLVGetInfoTip) SetText(text string) {
 	if n.Text == nil || n.TextMax < 2 {
 		return
 	}
-	copy(unsafe.Slice(n.Text, n.TextMax), cutText(utf16Of(text), int(n.TextMax)))
+	copy(unsafe.Slice(n.Text, n.TextMax), cutText(utf16Of(Lines(text)), int(n.TextMax)))
 }
 
 // ListEnableInfoTips shows the info tips of the items.

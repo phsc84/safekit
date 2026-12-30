@@ -108,6 +108,46 @@ func TestLineEndsAreShown(t *testing.T) {
 	}
 }
 
+// Unicode has more line ends, for which Windows shows nothing at all.
+func TestOtherLineEndsAreShown(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	const text = "a\x1cb\x1dc\x1ed\u0085e\u2028f\u2029g\x1fh"
+	const lines, one = "a\nb\nc\nd\ne\nf\ng\th", "a↵b↵c↵d↵e↵f↵g h"
+	for _, c := range []struct {
+		class string
+		style uint32
+		want  string
+	}{
+		{"EDIT", ES_MULTILINE | ES_READONLY, strings.ReplaceAll(lines, "\n", "\r\n")}, {"EDIT", ES_MULTILINE, text}, {"EDIT", 0, text},
+		{"STATIC", 0, lines}, {"STATIC", SS_ENDELLIPSIS, one}, {"BUTTON", 0, one}, {"BUTTON", BS_MULTILINE, lines},
+	} {
+		h, err := CreateWindow(0, c.class, "", c.style, 0, 0, 100, 100, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range text { // each alone, too
+			if SetText(h, string(r)); Text(h) == string(r) && (r < 'a' || r > 'h') && c.class != "EDIT" {
+				t.Errorf("%s, style %x: %q is not shown", c.class, c.style, r)
+			}
+		}
+		if SetText(h, text); Text(h) != c.want {
+			t.Errorf("%s, style %x: %q, want %q", c.class, c.style, Text(h), c.want)
+		}
+		DestroyWindow(h)
+	}
+	hdc := GetDC(0)
+	defer ReleaseDC(0, hdc)
+	if got, want := DrawText(hdc, text, Rect{}, DT_CALCRECT), DrawText(hdc, lines, Rect{}, DT_CALCRECT); got != want || got.Height() < 7*DrawText(hdc, "a", Rect{}, DT_CALCRECT).Height() {
+		t.Errorf("drawn, it needs %v, want %v", got, want)
+	}
+	buf := make([]uint16, 100)
+	(&NMLVGetInfoTip{Text: &buf[0], TextMax: 100}).SetText(text)
+	if got := windows.UTF16ToString(buf); got != lines {
+		t.Errorf("tip: %q", got)
+	}
+}
+
 // The program sets a text again when it differs from Text: that keeps what the user has selected.
 func TestTheSameTextKeepsTheSelection(t *testing.T) {
 	runtime.LockOSThread()
@@ -134,7 +174,7 @@ func TestDrawTextInOneLine(t *testing.T) {
 	width := func(text string) int32 {
 		return DrawText(hdc, text, Rect{}, DT_CALCRECT|DT_SINGLELINE|DT_NOPREFIX).Width()
 	}
-	for text, same := range map[string]string{"one\ntwo": "one↵two", "one\r\ntwo": "one↵two", "one\ttwo": "one two"} {
+	for text, same := range map[string]string{"one\ntwo": "one↵two", "one\r\ntwo": "one↵two", "one\ttwo": "one two", "one\u2028two": "one↵two", "one\x1ftwo": "one two"} {
 		if got, want := width(text), width(same); got != want || got <= width("onetwo") {
 			t.Errorf("%q is %d pixels wide, want %d", text, got, want)
 		}

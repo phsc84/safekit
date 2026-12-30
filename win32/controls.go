@@ -186,7 +186,7 @@ func (d TaskDialog) config(owner HWND, pin *runtime.Pinner) []byte {
 		if s == "" {
 			return 0
 		}
-		u := &utf16Of(s)[0]
+		u := &utf16Of(Lines(s))[0]
 		pin.Pin(u)
 		return uint64(uintptr(unsafe.Pointer(u)))
 	}

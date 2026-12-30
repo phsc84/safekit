@@ -23,7 +23,7 @@ var escaping = []string{"PostMessage", "SendMessage"}
 // doesn't count: without the directive, the garbage collector may free the object or stack growth may
 // move it before Windows uses it.
 //
-// It also fails for uintptr(unsafe.Pointer(...)) put into a variable: from then on it is a plain number.
+// It also fails for uintptr(unsafe.Pointer(...)) put into a variable or returned: from then on it is a plain number.
 //
 // A pointer stored in a struct as an integer is not a call argument, so this does not see it: its code
 // pins what it points to with runtime.Pinner. runtime.KeepAlive does not keep it in place.
@@ -48,10 +48,8 @@ func pointerArguments(root string) ([]string, error) {
 	var bad []string
 	for f, dir := range files {
 		ast.Inspect(f, func(n ast.Node) bool {
-			if s, ok := n.(*ast.AssignStmt); ok && slices.ContainsFunc(s.Rhs, isPointerNumber) {
-				if v, ok := s.Lhs[0].(*ast.Ident); ok && v.Name != "_" {
-					bad = append(bad, fset.Position(s.Pos()).String()+": the variable "+v.Name)
-				}
+			if name := plainNumber(n); name != "" {
+				bad = append(bad, fset.Position(n.Pos()).String()+": "+name)
 			}
 			call, ok := n.(*ast.CallExpr)
 			if !ok || !slices.ContainsFunc(call.Args, isPointerNumber) {
@@ -131,6 +129,28 @@ func keeping(files map[*ast.File]string) func(dir, name string) bool {
 // hasDirective reports whether doc has //go:uintptrescapes, which Text drops.
 func hasDirective(doc *ast.CommentGroup) bool {
 	return doc != nil && slices.ContainsFunc(doc.List, func(c *ast.Comment) bool { return c.Text == "//go:uintptrescapes" })
+}
+
+// plainNumber names the variable that a statement or declaration puts uintptr(unsafe.Pointer(...)) into, or
+// the result it returns it as; "" if it does neither.
+func plainNumber(n ast.Node) string {
+	switch s := n.(type) {
+	case *ast.ReturnStmt:
+		if slices.ContainsFunc(s.Results, isPointerNumber) {
+			return "the result"
+		}
+	case *ast.AssignStmt:
+		for i, value := range s.Rhs {
+			if v, ok := s.Lhs[i].(*ast.Ident); ok && v.Name != "_" && isPointerNumber(value) {
+				return "the variable " + v.Name
+			}
+		}
+	case *ast.ValueSpec:
+		if i := slices.IndexFunc(s.Values, isPointerNumber); i >= 0 && s.Names[i].Name != "_" {
+			return "the variable " + s.Names[i].Name
+		}
+	}
+	return ""
 }
 
 // isPointerNumber reports whether e is uintptr(unsafe.Pointer(...)).
