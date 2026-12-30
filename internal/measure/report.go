@@ -47,6 +47,12 @@ func (b *report) critical(p *Project, r *Results) {
 		noticed, tried := mutationCells(r.Mutation[pkg], r.Sources[pkg])
 		b.line("| `%s` | %s | %s | %s |", pkg, cover, noticed, tried)
 	}
+	for i, file := range r.Unmeasured {
+		if i == 0 {
+			b.line("\nFiles with code that are in no coverage profile:\n")
+		}
+		b.line("- `%s`", file)
+	}
 }
 
 func (b *report) sizes(p *Project, r *Results) {
@@ -93,7 +99,7 @@ func (b *report) evidence(r *Results, e *Evidence) {
 func (b *report) operations(r *Results, e *Evidence) {
 	b.line("| Operation | %s |\n|---|%s", strings.Join(Failures, " | "), strings.Repeat("---|", len(Failures)))
 	for _, op := range e.Operations {
-		row := "| " + op.Name + " |"
+		row := "| " + cell(op.Name) + " |"
 		for _, f := range Failures {
 			row += " " + failureCell(op.Tests[f], r.Tests) + " |"
 		}

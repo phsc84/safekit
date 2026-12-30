@@ -54,9 +54,10 @@ type TextEditor struct {
 	back  win32.HWND
 	next  win32.HWND
 	pos   win32.HWND
-	state win32.HWND // says that there are changes that are not saved
+	state win32.HWND // says that there are changes that are not saved, or that the text is full
 	view  *editorView
 	busy  bool
+	full  bool       // there was no room for all that the user inserted
 	area  win32.Rect // what Place was given
 	pad   int32
 	// OnEdit is told every change the user makes to the text.
@@ -64,7 +65,11 @@ type TextEditor struct {
 	setting bool // SetText changes the text, not the user
 }
 
-const editorUnsaved = "● Unsaved changes"
+// What stands under the text at the right.
+const (
+	editorUnsaved = "● Unsaved changes"
+	editorFull    = "● No more room: the end was cut off"
+)
 
 // NewTextEditor creates a TextEditor on parent; the program has called win32.LoadRichEdit.
 func NewTextEditor(t *Theme, parent win32.HWND, o EditorOptions) (*TextEditor, error) {
@@ -85,12 +90,17 @@ func NewTextEditor(t *Theme, parent win32.HWND, o EditorOptions) (*TextEditor, e
 	}
 	e.view.onWidth = func() { e.Place(e.area, e.pad) }
 	p.OnCommand = func(id, code uint16) {
+		if id == idEditorText && code == win32.EN_MAXTEXT { // comes before the change
+			e.setFull(true)
+			return
+		}
 		if e.findCommand(id, code) || code != win32.EN_CHANGE || e.setting || e.view.coloring {
 			return
 		}
 		e.view.changed()
+		// A character of two units that did not fit leaves room for one.
+		e.setFull(e.full && win32.TextLength(e.field)+2 >= win32.TextLimit(e.field))
 		e.showCount()
-		e.showState()
 		if e.OnEdit != nil {
 			e.OnEdit()
 		}
@@ -148,7 +158,7 @@ func (e *TextEditor) SetText(text string) {
 	e.view.saved = e.view.first
 	e.view.changed()
 	e.showPosition()
-	e.showState()
+	e.setFull(false)
 }
 
 // Saved says that the program has saved text, which Text returned and the user has not changed since. From now on
@@ -166,12 +176,30 @@ func (e *TextEditor) SetAbove(text string) {
 	e.Place(e.area, e.pad)
 }
 
-// showState says whether there are changes that are not saved. The view knows that the text has changed.
+// setFull notes whether the control has cut off what the user inserted, which it does without a word.
+func (e *TextEditor) setFull(full bool) {
+	if e.full != full {
+		e.full = full
+		e.Place(e.area, e.pad) // the text about it is longer
+	}
+	e.showState()
+}
+
+// stateText is what stands under the text at the right, if anything does.
+func (e *TextEditor) stateText() string {
+	if e.full {
+		return editorFull
+	}
+	return editorUnsaved
+}
+
+// showState says whether there are changes that are not saved, or that there is no more room. The view knows that
+// the text has changed.
 func (e *TextEditor) showState() {
 	e.view.read()
 	text := ""
-	if e.src.back(e.view.held) != e.src.orig {
-		text = editorUnsaved
+	if e.full || e.src.back(e.view.held) != e.src.orig {
+		text = e.stateText()
 	}
 	if win32.Text(e.state) != text {
 		win32.SetText(e.state, text)
@@ -210,7 +238,7 @@ func (e *TextEditor) Place(r win32.Rect, pad int32) {
 	text := pad + e.view.width()
 	win32.SetWindowPos(e.view.hwnd, win32.Rect{Left: pad, Top: y, Right: text, Bottom: bottom})
 	win32.SetWindowPos(e.field, win32.Rect{Left: text, Top: y, Right: right, Bottom: bottom})
-	stateWidth, _ := f.Measure(editorUnsaved, TextSmall)
+	stateWidth, _ := f.Measure(e.stateText(), TextSmall)
 	win32.SetWindowPos(e.pos, win32.Rect{Left: pad, Top: bottom + edge, Right: right - stateWidth - gap, Bottom: bottom + edge + line})
 	win32.SetWindowPos(e.state, win32.Rect{Left: right - stateWidth, Top: bottom + edge, Right: right, Bottom: bottom + edge + line})
 	win32.InvalidateAll(e.HWND())

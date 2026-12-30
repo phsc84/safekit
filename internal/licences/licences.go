@@ -12,9 +12,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -225,21 +227,38 @@ func sorted(set map[string]bool) []string {
 func texts(mods []module) ([]byte, error) {
 	var b bytes.Buffer
 	for _, m := range mods {
-		found, err := m.write(&b, ".")
+		files, err := m.files(".")
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", m.Path, err)
 		}
-		if !found {
-			return nil, fmt.Errorf("%s has no licence file", m.Path)
-		}
+		own := len(files)
 		below, err := m.below()
 		if err != nil {
 			return nil, err
 		}
 		for _, folder := range below {
-			if _, err := m.write(&b, folder); err != nil {
+			more, err := m.files(folder)
+			if err != nil {
 				return nil, fmt.Errorf("%s: %w", m.Path, err)
 			}
+			files = append(files, more...)
+		}
+		found := false
+		for i, file := range files {
+			if slices.Contains(files[:i], file) { // a folder of licences that also leads to a package
+				continue
+			}
+			t, err := os.ReadFile(filepath.Join(m.Dir, file))
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", m.Path, err)
+			}
+			found = found || i < own && isWhole(file, t)
+			title := strings.TrimSpace(m.Path+" "+m.Version) + ": " + filepath.ToSlash(file)
+			fmt.Fprintf(&b, "%s\n%s\n\n%s\n\n\n", title, strings.Repeat("=", len(title)),
+				strings.TrimSpace(strings.ReplaceAll(string(t), "\r\n", "\n")))
+		}
+		if !found {
+			return nil, fmt.Errorf("%s has no licence file", m.Path)
 		}
 	}
 	return b.Bytes(), nil
@@ -262,42 +281,61 @@ func (m module) below() ([]string, error) {
 	return slices.Compact(all), nil
 }
 
-// write adds the licence files in a folder of the module to b, and says
-// whether one of them is a licence text.
-func (m module) write(b *bytes.Buffer, folder string) (found bool, err error) {
+// files lists the licence files in a folder of the module, also those in a
+// folder of licences in it.
+func (m module) files(folder string) ([]string, error) {
 	entries, err := os.ReadDir(filepath.Join(m.Dir, folder))
 	if err != nil {
-		return false, err
+		return nil, err
 	}
+	var out []string
 	for _, e := range entries {
-		if e.IsDir() || !isLicence(e.Name()) {
-			continue
-		}
 		file := filepath.Join(folder, e.Name())
-		t, err := os.ReadFile(filepath.Join(m.Dir, file))
-		if err != nil {
-			return false, err
+		switch {
+		case !e.IsDir() && isLicence(e.Name()):
+			out = append(out, file)
+		case e.IsDir() && licenceFolder.MatchString(e.Name()):
+			err := fs.WalkDir(os.DirFS(m.Dir), filepath.ToSlash(file), func(p string, d fs.DirEntry, err error) error {
+				if err == nil && !d.IsDir() && isText(p) {
+					out = append(out, filepath.FromSlash(p))
+				}
+				return err
+			})
+			if err != nil {
+				return nil, err
+			}
 		}
-		found = found || isWhole(e.Name(), t)
-		title := strings.TrimSpace(m.Path+" "+m.Version) + ": " + filepath.ToSlash(file)
-		fmt.Fprintf(b, "%s\n%s\n\n%s\n\n\n", title, strings.Repeat("=", len(title)),
-			strings.TrimSpace(strings.ReplaceAll(string(t), "\r\n", "\n")))
 	}
-	return found, nil
+	return out, nil
+}
+
+// The names of files with a licence, of those that add to one, and of folders
+// that hold licences: LICENSE.md, MIT-LICENSE.txt and UNLICENSE; also NOTICE,
+// COPYRIGHT and THIRD_PARTY_LICENSES; LICENSES.
+var (
+	licenceName   = regexp.MustCompile(`(?i)^(LICEN[SC]E|COPYING)|LICEN[SC]E(\.[a-z]+)?$`)
+	addsToLicence = regexp.MustCompile(`(?i)LICEN[SC]E|COPYING|NOTICE|COPYRIGHT`)
+	licenceFolder = regexp.MustCompile(`(?i)LICEN[SC]ES?$`)
+)
+
+// isLicence says whether a file belongs to the licence of its folder. The source
+// of a program about licences does only if its name begins like that of one.
+func isLicence(name string) bool {
+	at := addsToLicence.FindStringIndex(name)
+	return at != nil && (at[0] == 0 || isText(name))
 }
 
 // isWhole says whether a file is a licence text: more than a notice, and no file
 // about licences. The others are written all the same, as they may add to it.
-func isWhole(name string, text []byte) bool {
-	return len(bytes.TrimSpace(text)) > 0 && !strings.HasPrefix(strings.ToUpper(name), "NOTICE") &&
-		!slices.Contains(notTexts, strings.ToLower(filepath.Ext(name)))
+func isWhole(file string, text []byte) bool {
+	folder, name := filepath.Split(file)
+	return len(bytes.TrimSpace(text)) > 0 && isText(name) && (folder != "" || licenceName.MatchString(name))
+}
+
+func isText(name string) bool {
+	return !slices.Contains(notTexts, strings.ToLower(filepath.Ext(name)))
 }
 
 // notTexts are the endings of files about licences that are no licence: the
 // source of a program, its settings and data.
 var notTexts = strings.Fields(".go .mod .sum .s .c .h .cc .cpp .rs .java .js .mjs .ts .py .rb .pl .php .sh .bat .cmd .ps1 .json .yaml .yml .toml .xml .csv .ini .cfg .tmpl .tpl .gotmpl .css .png .svg .bak .orig")
-
-func isLicence(name string) bool {
-	n := strings.ToUpper(name)
-	return slices.ContainsFunc([]string{"LICENSE", "LICENCE", "COPYING", "NOTICE"}, func(p string) bool { return strings.HasPrefix(n, p) })
-}

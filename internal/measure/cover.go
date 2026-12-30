@@ -95,6 +95,10 @@ func fileOf(key string) string { return key[:strings.LastIndex(key, ".go:")+len(
 // lines, and its columns as end<<16 | start.
 var instrumentedBlock = regexp.MustCompile(`(?m)^\s*(\d+), (\d+), 0x([0-9a-f]+), // \[\d+\]`)
 
+// HasBlocks reports whether a file has code whose coverage counts. instrumented
+// is what "go tool cover -mode=set" makes of it.
+func HasBlocks(instrumented string) bool { return instrumentedBlock.MatchString(instrumented) }
+
 // Same reports whether the blocks of file, by its path in the module, are those
 // of its present source. instrumented is what "go tool cover -mode=set" makes of it.
 func (p Profile) Same(module, file, instrumented string) bool {

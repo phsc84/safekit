@@ -77,14 +77,19 @@ type Review struct {
 // UnmarshalJSON makes Serious -1 if it is missing: Check refuses that, as 0 would
 // be a review that found nothing.
 func (r *Review) UnmarshalJSON(data []byte) error {
-	type plain Review
-	v := plain{Serious: -1}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&v); err != nil {
+	v := struct {
+		Date    string `json:"date"`
+		What    string `json:"what"`
+		Serious *int   `json:"serious"`
+		Items   string `json:"items"`
+	}{}
+	if err := jsonv2.Unmarshal(data, &v, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return err
 	}
-	*r = Review(v)
+	*r = Review{v.Date, v.What, -1, v.Items}
+	if v.Serious != nil {
+		r.Serious = *v.Serious
+	}
 	return nil
 }
 

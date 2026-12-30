@@ -144,6 +144,33 @@ func TestCheckStopsWhenItCannotMeasure(t *testing.T) {
 	}
 }
 
+// A file for another target is measured by a profile of that system only. Until there is one, the coverage says
+// nothing about it, and the report says so.
+func TestFilesOfAnotherTargetNeedAProfile(t *testing.T) {
+	small(t, map[string]string{
+		"docs/quality/project.json": strings.Replace(projectJSON, `"support": []`, `"support": ["help"]`, 1),
+		"a/x_plan9.go":              "package a\n\nfunc C() int { return 3 }\n",
+		"a/y_plan9.go":              "package a\n\nconst D = 4\n", // nothing to measure
+		"help/x_plan9.go":           "package help\n\nfunc C() int { return 3 }\n",
+		"tools/x/x_plan9.go":        "package x\n\nfunc C() int { return 3 }\n",
+		"mac":                       "mode: set\nex.org/m/a/x_plan9.go:3.16,3.26 1 1\n",
+	})
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.project.Targets = append(r.project.Targets, "plan9/amd64")
+	for _, c := range []struct {
+		profiles map[string]string
+		want     []string
+	}{{nil, []string{"a/x_plan9.go"}}, {map[string]string{"plan9": "mac"}, nil}} {
+		r.results.Checks = map[string][]string{}
+		if err := r.coverage(c.profiles); err != nil || !slices.Equal(r.results.Unmeasured, c.want) {
+			t.Errorf("profiles %v: %q, %v; want %q", c.profiles, r.results.Unmeasured, err, c.want)
+		}
+	}
+}
+
 func TestCoverageProfileThatCannotBeRead(t *testing.T) {
 	small(t, nil)
 	r, err := open()

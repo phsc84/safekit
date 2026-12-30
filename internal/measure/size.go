@@ -5,6 +5,7 @@
 package measure
 
 import (
+	"fmt"
 	"go/ast"
 	"go/token"
 	"iter"
@@ -44,18 +45,30 @@ type Size struct {
 // Add measures one parsed production file.
 func (s *Size) Add(fset *token.FileSet, path string, file *ast.File) {
 	s.Files++
-	if n := fset.Position(file.FileEnd).Line; n > MaxFileLines {
+	if n := lineOf(fset, file.FileEnd); n > MaxFileLines {
 		s.Over = append(s.Over, Over{path, FileLines, n})
+	}
+	seen := map[string]int{}
+	unique := func(name string) string { // a file can have several init and _
+		if seen[name]++; seen[name] > 1 {
+			name = fmt.Sprintf("%s (%d)", name, seen[name])
+		}
+		return path + " " + name
 	}
 	for _, d := range file.Decls {
 		if fn, ok := d.(*ast.FuncDecl); ok && fn.Body != nil {
-			s.add(fset, path+" "+funcName(fn), fn)
+			s.add(fset, unique(funcName(fn)), fn)
 		}
 		for name, value := range variables(d) {
-			s.add(fset, path+" "+name, literals(value)...)
+			if functions := literals(value); len(functions) > 0 {
+				s.add(fset, unique(name), functions...)
+			}
 		}
 	}
 }
+
+// lineOf is the line in the file, whatever a //line comment says.
+func lineOf(fset *token.FileSet, p token.Pos) int { return fset.PositionFor(p, false).Line }
 
 // add measures the functions with one name. There can be several in the value
 // of a variable: the largest counts.
@@ -64,7 +77,7 @@ func (s *Size) add(fset *token.FileSet, name string, functions ...ast.Node) {
 	for _, fn := range functions {
 		s.Functions++
 		branches = max(branches, complexity(fn))
-		lines = max(lines, fset.Position(fn.End()).Line-fset.Position(fn.Pos()).Line+1)
+		lines = max(lines, lineOf(fset, fn.End())-lineOf(fset, fn.Pos())+1)
 	}
 	if branches > MaxComplexity {
 		s.Over = append(s.Over, Over{name, Complexity, branches})

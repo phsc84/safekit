@@ -126,10 +126,16 @@ func Overwrite(hwnd windows.HWND) {
 }
 
 // SetText sets the text of hwnd to a secret given as UTF-8 bytes and
-// zeroes its UTF-16 copy afterwards; the window keeps its own.
+// zeroes its UTF-16 copy afterwards; the window keeps its own. A NUL, which
+// would end the text, is shown as ␀.
 func SetText(hwnd windows.HWND, secret []byte) {
 	u := toUTF16(secret)
 	defer clear(u)
+	for i := range u[:len(u)-1] {
+		if u[i] == 0 {
+			u[i] = '␀'
+		}
+	}
 	procSetWindowTextW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&u[0])))
 }
 

@@ -159,6 +159,15 @@ func TestReadRefusesALoneSurrogate(t *testing.T) {
 	}
 }
 
+// Windows ends a text at its first NUL. A secret with one must not look complete without its rest.
+func TestSetTextShowsANul(t *testing.T) {
+	edit := window(t, "EDIT", esAutoHScroll)
+	SetText(edit, []byte("ab\x00cd"))
+	if got := windows.UTF16ToString(Buffer(edit)); got != "ab␀cd" {
+		t.Errorf("got %q", got)
+	}
+}
+
 // A character outside printable ASCII is found, and the field keeps its text.
 func TestHasNonASCII(t *testing.T) {
 	edit := window(t, "EDIT", esPassword|esAutoHScroll)

@@ -248,3 +248,36 @@ func TestTextEditorPlaces(t *testing.T) {
 		t.Error("still there")
 	}
 }
+
+// The control cuts off what has no room, without a word; the editor says it until there is room again.
+func TestTextEditorSaysThatItIsFull(t *testing.T) {
+	if err := win32.LoadRichEdit(); err != nil {
+		t.Fatal(err)
+	}
+	th, host := testTheme(t)
+	e := must[*TextEditor](t)(NewTextEditor(th, host, EditorOptions{Limit: 6, Back: Light.Surface}))
+	press := func(key uintptr, text, state string) {
+		t.Helper()
+		msg := uint32(win32.WM_CHAR)
+		if key == '\b' {
+			msg = win32.WM_KEYDOWN
+		}
+		win32.SendMessage(e.Field(), msg, key, 0)
+		if e.Text() != text || win32.Text(e.state) != state {
+			t.Errorf("after %q: the text is %q, and the editor says %q", rune(key), e.Text(), win32.Text(e.state))
+		}
+	}
+	e.SetText("abcde")
+	win32.SelectRange(e.Field(), 5, 5)
+	press('f', "abcdef", editorUnsaved)
+	press('g', "abcdef", editorFull)
+	press('\b', "abcde", editorFull)
+	press('\b', "abcd", editorFull)
+	press('\b', "abc", editorUnsaved)
+	press('d', "abcd", editorUnsaved)
+	win32.ReplaceSelection(e.Field(), "ef")
+	press('g', "abcdef", editorFull)
+	if e.SetText("abc"); win32.Text(e.state) != "" {
+		t.Errorf("another text: the editor says %q", win32.Text(e.state))
+	}
+}

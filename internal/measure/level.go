@@ -2,6 +2,7 @@ package measure
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -20,11 +21,14 @@ type Results struct {
 	Commit string `json:"commit"`
 	Date   string `json:"date"`
 	// Checks maps each tool check to its findings.
-	Checks   map[string][]string  `json:"checks"`
-	Size     Size                 `json:"size"`
-	Coverage map[string]Coverage  `json:"coverage"`
-	Profiles []string             `json:"profiles"`
-	Mutation map[string]*Mutation `json:"mutation"`
+	Checks   map[string][]string `json:"checks"`
+	Size     Size                `json:"size"`
+	Coverage map[string]Coverage `json:"coverage"`
+	Profiles []string            `json:"profiles"`
+	// Unmeasured are the files with code for one of the targets that are in no
+	// coverage profile.
+	Unmeasured []string             `json:"unmeasured,omitempty"`
+	Mutation   map[string]*Mutation `json:"mutation"`
 	// Sources are the hashes of the critical packages. A mutation result
 	// for another hash is out of date.
 	Sources map[string]string `json:"sources"`
@@ -112,6 +116,12 @@ func coverage(p *Project, r *Results) []Condition {
 			all.Value, all.State = all.Value+", without "+name, Unknown
 			critical.Value, critical.State = critical.Value+", without "+name, Unknown
 		}
+	}
+	if n := len(r.Unmeasured); n > 0 {
+		all.Value, all.State = fmt.Sprintf("%s, without %d files for another system", all.Value, n), Unknown
+	}
+	if n := countFunc(r.Unmeasured, func(file string) bool { return slices.Contains(p.Critical, path.Dir(file)) }); n > 0 {
+		critical.Value, critical.State = fmt.Sprintf("%s, without %d files for another system", critical.Value, n), Unknown
 	}
 	if total.Statements == 0 {
 		all.Value, all.State = "not measured", Unknown
@@ -234,9 +244,13 @@ func or(s, empty string) string {
 }
 
 func countOf(list []Over, measure string) int {
+	return countFunc(list, func(o Over) bool { return o.Measure == measure })
+}
+
+func countFunc[T any](list []T, counts func(T) bool) int {
 	n := 0
-	for _, o := range list {
-		if o.Measure == measure {
+	for _, x := range list {
+		if counts(x) {
 			n++
 		}
 	}

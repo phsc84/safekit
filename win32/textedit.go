@@ -14,6 +14,7 @@ const (
 	ES_NOHIDESEL    = 0x0100
 	ES_WANTRETURN   = 0x1000
 	EN_SELCHANGE    = 0x0702
+	EN_MAXTEXT      = 0x0501
 	VK_F3           = 0x72
 	emSetReadOnly   = 0x00CF
 	emSetEventMask  = 0x0445
@@ -63,6 +64,12 @@ func SetTextEditColors(hwnd HWND, text, back uint32) {
 func SetTextEditText(hwnd HWND, text string) {
 	SetText(hwnd, strings.ReplaceAll(text, "\n", "\r\n"))
 	SendMessage(hwnd, EM_EMPTYUNDOBUFFER, 0, 0)
+}
+
+// TextLimit returns how many characters the user can put into an edit field.
+func TextLimit(hwnd HWND) int {
+	const getLimitText = 0x00D5
+	return int(SendMessage(hwnd, getLimitText, 0, 0))
 }
 
 // SetReadOnly makes an edit field read only or not.

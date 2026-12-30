@@ -363,11 +363,12 @@ func (r *repo) coverage(others map[string]string) error {
 		if slices.Contains(own, file) {
 			continue
 		}
-		now, err := output(r.root, nil, "go", "tool", "cover", "-mode=set", "-var=X", filepath.FromSlash(file))
+		now, err := r.blocks(file)
 		if err != nil || !all.Same(r.module, file, now) {
 			return fmt.Errorf("the coverage profile with %s is from another state of the code", file)
 		}
 	}
 	r.results.Coverage = all.Packages(r.module)
-	return nil
+	r.results.Unmeasured, err = r.unmeasured(all.Files(r.module))
+	return err
 }

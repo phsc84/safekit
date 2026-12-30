@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -32,7 +33,23 @@ func TestTexts(t *testing.T) {
 		!strings.Contains(s, "notice A") || !strings.Contains(s, "list A") || !strings.Contains(s, "text B") {
 		t.Errorf("%s, %v", b, err)
 	}
-	for name, m := range map[string]module{"no licence": mod("c", "README", "x"), "only a notice": mod("d", "NOTICE", "x"),
+	// Other names, and a folder of licences, which also has a program.
+	for _, file := range []string{"COPYRIGHT", "third-party-notices.txt", "LICENSES/MIT.txt", "LICENSES/list.go", "add-license.sh"} {
+		mod("g", file, "text of "+file)
+	}
+	g := mod("g", "MIT-LICENSE.txt", "text G")
+	g.folders = []string{filepath.Join(g.Dir, "LICENSES")}
+	b, err = texts([]module{g, mod("h", "LICENSES/others/BSD", "text H"), mod("i", "UNLICENSE", "text I")})
+	var titles []string
+	for line := range strings.Lines(string(b)) {
+		if name, ok := strings.CutPrefix(line, "g v1: "); ok {
+			titles = append(titles, strings.TrimSpace(name))
+		}
+	}
+	if err != nil || !slices.Equal(titles, []string{"COPYRIGHT", "LICENSES/MIT.txt", "MIT-LICENSE.txt", "third-party-notices.txt"}) || !strings.Contains(string(b), "text H") {
+		t.Errorf("%q, %v", titles, err)
+	}
+	for name, m := range map[string]module{"only a copyright": mod("j", "COPYRIGHT", "x"), "only those of others": mod("k", "THIRD_PARTY_LICENSES", "x"), "no licence": mod("c", "README", "x"), "only a notice": mod("d", "NOTICE", "x"),
 		"only a program about licences": mod("e", "license.go", "package e"), "an empty licence": mod("f", "LICENSE", " \n")} {
 		if _, err := texts([]module{a, m}); err == nil || !strings.Contains(err.Error(), "has no licence file") {
 			t.Errorf("%s: %v", name, err)
