@@ -70,7 +70,10 @@ func TestTaskDialogKeepsItsButtons(t *testing.T) {
 		cfg := d.config(0, &pin)
 		growStack(2000)
 		runtime.GC()
-		at := func(b []byte, i int) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&b[i])) }
+		at := func(b []byte, i int) unsafe.Pointer { // the addresses are at odd places
+			p := uintptr(binary.LittleEndian.Uint64(b[i:]))
+			return *(*unsafe.Pointer)(unsafe.Pointer(&p))
+		}
 		if title := windows.UTF16PtrToString((*uint16)(at(cfg, 28))); title != d.Title {
 			t.Errorf("the title is %q", title)
 		}
