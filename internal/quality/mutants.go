@@ -324,6 +324,7 @@ func (t trial) unchanged(tests []*test, jobs int) error {
 		test := tests[i]
 		hits := filepath.Join(dir, strconv.Itoa(i))
 		if test.took, errs[i] = t.once([]string{test.name}, 0, hits, 10*time.Minute); errs[i] != nil {
+			errs[i] = fmt.Errorf("%s: %w", test.name, errs[i])
 			return
 		}
 		data, err := os.ReadFile(hits)
@@ -395,19 +396,34 @@ func (t trial) once(names []string, mutant int, hits string, limit time.Duration
 	took := time.Since(start)
 	if err != nil && log != nil {
 		data, _ := os.ReadFile(log.Name())
-		err = fmt.Errorf("%w: %s", err, failure(string(data)))
+		err = fmt.Errorf("%w%s: %s", err, late(ctx), failure(string(data)))
 	}
 	return took, err
 }
 
-// failure picks the lines of a test log that say what failed.
+// late says that a program was stopped because its time was up; the exit code alone does not.
+func late(ctx context.Context) string {
+	if ctx.Err() != nil {
+		return ", stopped after its time limit"
+	}
+	return ""
+}
+
+// failure picks the lines of a test log that say what failed; without such a line, those the log begins with, as
+// a crash in a DLL has no other.
 func failure(log string) string {
-	var out []string
+	var out, all []string
 	for line := range strings.Lines(log) {
 		line = strings.TrimSpace(line)
+		if line != "" {
+			all = append(all, line)
+		}
 		if strings.HasPrefix(line, "--- FAIL") || strings.HasPrefix(line, "panic:") || strings.Contains(line, "_test.go:") {
 			out = append(out, line)
 		}
+	}
+	if len(out) == 0 {
+		out = all
 	}
 	return strings.Join(out[:min(5, len(out))], " / ")
 }

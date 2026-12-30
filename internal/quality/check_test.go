@@ -1,6 +1,7 @@
 package quality
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -521,7 +522,18 @@ func TestFailure(t *testing.T) {
 	if got := failure(strings.Repeat("panic: x\n", 9)); strings.Count(got, "panic") != 5 {
 		t.Errorf("got %q", got)
 	}
-	if got := failure("ok\n"); got != "" {
+	if got := failure("PASS\n\nException 0xc0000005\nPC=1\n"); got != "PASS / Exception 0xc0000005 / PC=1" {
+		t.Errorf("got %q", got)
+	}
+	if got := failure(""); got != "" {
+		t.Errorf("got %q", got)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	if got := late(ctx); got != "" {
+		t.Errorf("got %q", got)
+	}
+	cancel()
+	if got := late(ctx); got != ", stopped after its time limit" {
 		t.Errorf("got %q", got)
 	}
 }
@@ -596,7 +608,7 @@ func TestPrepareAFewMutants(t *testing.T) {
 	if err := Run([]string{"run", "-src", "-dir", "out"}); err != nil {
 		t.Fatal(err)
 	}
-	if out := testproject.Printed(t); !strings.Contains(out, "a: the tests fail without a mutant: ") || !strings.Contains(out, "always") {
+	if out := testproject.Printed(t); !strings.Contains(out, "a: the tests fail without a mutant: TestBad: ") || !strings.Contains(out, "always") {
 		t.Errorf("printed %q", out)
 	}
 }
