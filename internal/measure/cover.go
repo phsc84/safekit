@@ -2,9 +2,12 @@ package measure
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -19,23 +22,82 @@ type block struct {
 	reached    bool
 }
 
-// Read adds a profile written by go test -coverprofile.
+// Read adds a profile written by go test -coverprofile. A file in both must
+// have the same blocks: else they are from different states of the code, and
+// together they would say nothing about either.
 func (p Profile) Read(r io.Reader) error {
+	added := Profile{}
 	sc := bufio.NewScanner(r)
 	for sc.Scan() {
 		line := sc.Text()
 		if line == "" || strings.HasPrefix(line, "mode:") {
 			continue
 		}
-		var key string
-		var statements int
-		var count uint64
-		if _, err := fmt.Sscan(line, &key, &statements, &count); err != nil {
+		key, b, err := parseBlock(line)
+		if err != nil {
 			return fmt.Errorf("coverage profile: unexpected line %s: %w", strconv.Quote(line), err)
 		}
-		p[key] = block{statements, count > 0 || p[key].reached}
+		b.reached = b.reached || added[key].reached
+		added[key] = b
 	}
-	return sc.Err()
+	if err := sc.Err(); err != nil {
+		return err
+	}
+	before, now := p.blocks(), added.blocks()
+	for file, blocks := range now {
+		if old, ok := before[file]; ok && !maps.Equal(old, blocks) {
+			return fmt.Errorf("coverage profile: %s has other blocks than in the profile before: they are from different states of the code", file)
+		}
+	}
+	for key, b := range added {
+		b.reached = b.reached || p[key].reached
+		p[key] = b
+	}
+	return nil
+}
+
+// parseBlock reads "file.go:1.2,3.4 5 1". The name of the file may have spaces.
+func parseBlock(line string) (key string, b block, err error) {
+	f := strings.Split(line, " ")
+	if len(f) < 3 {
+		return "", b, errors.New("too short")
+	}
+	n := len(f) - 2
+	key = strings.Join(f[:n], " ")
+	if !strings.Contains(key, ".go:") {
+		return "", b, errors.New("no file")
+	}
+	if b.statements, err = strconv.Atoi(f[n]); err != nil {
+		return "", b, err
+	}
+	count, err := strconv.ParseUint(f[n+1], 10, 64)
+	b.reached = count > 0
+	return key, b, err
+}
+
+// blocks returns the blocks of each file, with their numbers of statements.
+func (p Profile) blocks() map[string]map[string]int {
+	out := map[string]map[string]int{}
+	for key, b := range p {
+		file := fileOf(key)
+		if out[file] == nil {
+			out[file] = map[string]int{}
+		}
+		out[file][key] = b.statements
+	}
+	return out
+}
+
+func fileOf(key string) string { return key[:strings.LastIndex(key, ".go:")+len(".go")] }
+
+// Files returns the files, by their paths in the module.
+func (p Profile) Files(module string) []string {
+	var out []string
+	for file := range p.blocks() {
+		out = append(out, strings.TrimPrefix(file, module+"/"))
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Coverage is a number of statements and how many of them ran.
@@ -56,8 +118,7 @@ func (c Coverage) Percent() float64 {
 func (p Profile) Packages(module string) map[string]Coverage {
 	out := map[string]Coverage{}
 	for key, b := range p {
-		file, _, _ := strings.Cut(key, ".go:")
-		pkg := strings.TrimPrefix(strings.TrimPrefix(path.Dir(file), module), "/")
+		pkg := strings.TrimPrefix(strings.TrimPrefix(path.Dir(fileOf(key)), module), "/")
 		c := out[pkg]
 		c.Statements += b.statements
 		if b.reached {

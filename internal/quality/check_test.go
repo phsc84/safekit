@@ -50,7 +50,7 @@ func results(t *testing.T) measure.Results {
 // another profile, the commit, and the tests that evidence.json names.
 func TestCheck(t *testing.T) {
 	root := small(t, map[string]string{
-		"gui.cover": "mode: set\nex.org/m/a/a.go:5.16,5.26 1 1\n",
+		"gui.cover": "mode: set\nex.org/m/a/a.go:3.22,3.36 1 0\nex.org/m/a/a.go:5.16,5.26 1 1\n",
 		// Found by the real tools: gofmt, vet. By the others: what say/ holds.
 		"b/b.go":            "package b\n\nvar x int\n\nfunc F()  { x = x }\n",
 		"say/staticcheck":   "b/b.go:5:1: bad (SA1)\n",
@@ -151,8 +151,10 @@ func TestCoverageProfileThatCannotBeRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.results.Checks = map[string][]string{}
-	for _, file := range []string{"gone", "go.mod"} {
-		if err := r.coverage(map[string]string{"gui": file}); err == nil || !strings.Contains(err.Error(), file) {
+	// The last two are from another state of the code: with other blocks, and with a file that is gone.
+	testproject.Write(t, ".", map[string]string{"old": "mode: set\nex.org/m/a/a.go:9.1,9.9 1 1\n", "older": "mode: set\nex.org/m/a/away.go:1.1,2.2 1 1\n"})
+	for file, want := range map[string]string{"gone": "gone", "go.mod": "go.mod", "old": "a/a.go has other blocks", "older": "away.go"} {
+		if err := r.coverage(map[string]string{"gui": file}); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", file, err)
 		}
 	}

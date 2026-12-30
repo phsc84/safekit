@@ -101,16 +101,16 @@ func TestTheTestJob(t *testing.T) {
 }
 
 func TestDeadcode(t *testing.T) {
-	project(t, nil)
-	r := &runner{project: measure.Project{Support: []string{"internal/testutil"}}}
+	root := project(t, map[string]string{"a/a.go": "package a\n", "a/w_windows.go": "package a\n", "internal/testutil/x.go": "package testutil\n"})
+	r := &runner{root: root, project: measure.Project{Support: []string{"internal/testutil"}}}
 	line := func(file, name string) string { return file + ":1:2: unreachable func: " + name + "\r\n" }
-	windows := &task{out: line(`a\a.go`, "Nobody") + line(`a\w_windows.go`, "OnlyWindows")}
-	darwin := &task{out: line("a/a.go", "Nobody")}
+	windows := &task{target: "windows/amd64", out: line(`a\a.go`, "Nobody") + line(`a\a.go`, "ForTheMac") + line(`a\w_windows.go`, "OnlyWindows")}
+	darwin := &task{target: "darwin/arm64", out: line("a/a.go", "Nobody")}
 	if r.deadcode([]*task{windows, darwin}, nil) || !strings.Contains(r.failures[0].Message, "a/a.go Nobody") ||
-		strings.Contains(r.failures[0].Message, "OnlyWindows") {
-		t.Errorf("unreachable on every system only: %+v", r.failures)
+		!strings.Contains(r.failures[0].Message, "a/w_windows.go OnlyWindows") || strings.Contains(r.failures[0].Message, "ForTheMac") {
+		t.Errorf("unreachable on every system the file is built for: %+v", r.failures)
 	}
-	if out := testproject.Printed(t); !strings.Contains(out, "functions nothing calls:\na/a.go Nobody\n") {
+	if out := testproject.Printed(t); !strings.Contains(out, "functions nothing calls:\na/a.go Nobody\na/w_windows.go OnlyWindows\n") {
 		t.Errorf("printed %q", out)
 	}
 	r.failures = nil

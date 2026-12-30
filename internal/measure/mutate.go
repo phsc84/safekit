@@ -72,6 +72,10 @@ func (in *Instrumenter) File(name string, src []byte) ([]byte, error) {
 			in.results = []*ast.FuncType{fn.Type}
 			in.walk(fn.Body)
 		}
+		for name, value := range variables(d) {
+			in.fn, in.results = name, nil
+			in.walk(value)
+		}
 	}
 	return in.apply(), nil
 }

@@ -31,7 +31,8 @@ func TestTexts(t *testing.T) {
 		!strings.Contains(s, "notice A") || !strings.Contains(s, "text B") {
 		t.Errorf("%s, %v", b, err)
 	}
-	for name, m := range map[string]module{"no licence": mod("c", "README", "x"), "only a notice": mod("d", "NOTICE", "x")} {
+	for name, m := range map[string]module{"no licence": mod("c", "README", "x"), "only a notice": mod("d", "NOTICE", "x"),
+		"only a program about licences": mod("e", "license.go", "package e"), "an empty licence": mod("f", "LICENSE", " \n")} {
 		if _, err := texts([]module{a, m}); err == nil || !strings.Contains(err.Error(), "has no licence file") {
 			t.Errorf("%s: %v", name, err)
 		}

@@ -33,7 +33,7 @@ Only a package's own tests count. A mutant is a deliberate bug.
 
 | Package | Coverage | Mutants noticed | Tried |
 |---|---|---|---|
-| `a` | 90.0 % | 80 % | 60 of 300 |
+| `a` | 90.0 % | 80 % | 150 of 300 |
 | `b` | 95.0 % | 80 %, out of date | 10 of 10 |
 | `d` | not measured | could not be measured: the tests fail without a mutant |  |
 | `e` | not measured | no mutants |  |

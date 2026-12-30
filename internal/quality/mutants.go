@@ -37,7 +37,7 @@ const testBinary = "package.test.exe" // the name is good on every system
 func prepare(args []string) error {
 	var out, only string
 	target := runtime.GOOS + "/" + runtime.GOARCH
-	n := 150
+	n := measure.MutantsTried
 	err := flags("prepare", args, func(fs *flag.FlagSet) {
 		fs.StringVar(&out, "out", "", "folder for the test programs")
 		fs.StringVar(&target, "target", target, "system they run on")

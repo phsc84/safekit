@@ -1,6 +1,7 @@
 {
   "reviews": [
-    {"date": "2026-12-30", "what": "first full review, all code and documents", "serious": 5, "items": "text editor changed characters; secret stayed on a busy clipboard; files with odd names not measured; failed deadcode hid findings; mutants that did not start counted as noticed"}
+    {"date": "2026-12-30", "what": "first full review, all code and documents", "serious": 5, "items": "text editor changed characters; secret stayed on a busy clipboard; files with odd names not measured; failed deadcode hid findings; mutants that did not start counted as noticed"},
+    {"date": "2026-12-30", "what": "second full review, all code and documents", "serious": 4, "items": "dead functions in files for one system were not reported; functions in package variables were not measured and not changed by mutants; license.go or an empty LICENSE counted as a licence; coverage from an older state of the code was mixed in"}
   ],
   "realUseSince": "",
   "defects": [],
