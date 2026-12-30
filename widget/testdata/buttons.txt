@@ -1,0 +1,303 @@
+# button
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 Surface, line Lines
+clip to 0,0–150,42
+text 36,9 "Refresh" 20/400 Text
+# button, under the mouse
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 SurfaceAlt, line Lines
+clip to 0,0–150,42
+text 36,9 "Refresh" 20/400 Text
+# button, pressed
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 Control, line Lines
+clip to 0,0–150,42
+text 36,9 "Refresh" 20/400 Text
+# button, with the focus after a click
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 Surface, line Lines
+clip to 0,0–150,42
+text 36,9 "Refresh" 20/400 Text
+# button, with the focus after a key
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 Surface, line Text
+round 1,1–147,39 corner 10 Surface, line Text
+clip to 0,0–150,42
+text 36,9 "Refresh" 20/400 Text
+# button, disabled
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 SurfaceAlt, line Lines
+clip to 0,0–150,42
+text 36,9 "Refresh" 20/400 TextSecondary
+# button, disabled, under the mouse
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 SurfaceAlt, line Lines
+clip to 0,0–150,42
+text 36,9 "Refresh" 20/400 TextSecondary
+# primary button
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 Accent, line Accent
+clip to 0,0–150,42
+text 36,9 "Back up" 20/400 OnAccent
+# primary button, under the mouse
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 AccentText, line AccentText
+clip to 0,0–150,42
+text 36,9 "Back up" 20/400 OnAccent
+# primary button, pressed
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 AccentText, line AccentText
+clip to 0,0–150,42
+text 36,9 "Back up" 20/400 OnAccent
+# primary button, with the focus after a click
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 Accent, line Accent
+clip to 0,0–150,42
+text 36,9 "Back up" 20/400 OnAccent
+# primary button, with the focus after a key
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 Accent, line Text
+round 1,1–147,39 corner 10 Accent, line Text
+clip to 0,0–150,42
+text 36,9 "Back up" 20/400 OnAccent
+# primary button, disabled
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 Control, line Control
+clip to 0,0–150,42
+text 36,9 "Back up" 20/400 TextSecondary
+# primary button, disabled, under the mouse
+fill 0,0 150×42 WarningBack
+round 0,0–148,40 corner 12 Control, line Control
+clip to 0,0–150,42
+text 36,9 "Back up" 20/400 TextSecondary
+# link
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "A && B" 20/400 AccentText
+# link, under the mouse
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "A && B" 20/400 AccentText
+fill 5,26 66×2 AccentText
+# link, pressed
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "A && B" 20/400 AccentText
+# link, with the focus after a click
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "A && B" 20/400 AccentText
+# link, with the focus after a key
+fill 0,0 150×30 WarningBack
+round 0,0–148,28 corner 12 WarningBack, line Text
+clip to 5,0–150,30
+text 5,3 "A && B" 20/400 AccentText
+# link, disabled
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "A && B" 20/400 TextSecondary
+# link, disabled, under the mouse
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "A && B" 20/400 TextSecondary
+# link with an access key
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "Open" 20/400 AccentText
+# link with an access key, under the mouse
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "Open" 20/400 AccentText
+fill 5,26 44×2 AccentText
+# link with an access key, pressed
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "Open" 20/400 AccentText
+# link with an access key, with the focus after a click
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "Open" 20/400 AccentText
+# link with an access key, with the focus after a key
+fill 0,0 150×30 WarningBack
+round 0,0–148,28 corner 12 WarningBack, line Text
+clip to 5,0–150,30
+text 5,3 "Open" 20/400 AccentText
+# link with an access key, disabled
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "Open" 20/400 TextSecondary
+# link with an access key, disabled, under the mouse
+fill 0,0 150×30 WarningBack
+clip to 5,0–150,30
+text 5,3 "Open" 20/400 TextSecondary
+# badge
+fill 0,0 150×30 WarningBack
+round 0,0–148,28 corner 12 DryRunBack, line DryRunBack
+clip to 0,0–149,29
+text 43,4 "Dry run" 17/400 DryRun
+# badge, under the mouse
+fill 0,0 150×30 WarningBack
+round 0,0–148,28 corner 12 DryRunBack, line DryRun
+clip to 0,0–149,29
+text 43,4 "Dry run" 17/400 DryRun
+# badge, pressed
+fill 0,0 150×30 WarningBack
+round 0,0–148,28 corner 12 DryRunBack, line DryRunBack
+clip to 0,0–149,29
+text 43,4 "Dry run" 17/400 DryRun
+# badge, with the focus after a click
+fill 0,0 150×30 WarningBack
+round 0,0–148,28 corner 12 DryRunBack, line DryRunBack
+clip to 0,0–149,29
+text 43,4 "Dry run" 17/400 DryRun
+# badge, with the focus after a key
+fill 0,0 150×30 WarningBack
+round 0,0–148,28 corner 12 DryRunBack, line DryRun
+clip to 0,0–149,29
+text 43,4 "Dry run" 17/400 DryRun
+# badge, disabled
+fill 0,0 150×30 WarningBack
+round 0,0–148,28 corner 12 DryRunBack, line DryRunBack
+clip to 0,0–149,29
+text 43,4 "Dry run" 17/400 DryRun
+# badge, disabled, under the mouse
+fill 0,0 150×30 WarningBack
+round 0,0–148,28 corner 12 DryRunBack, line DryRun
+clip to 0,0–149,29
+text 43,4 "Dry run" 17/400 DryRun
+# card
+fill 0,0 300×111 WarningBack
+round 0,0–298,109 corner 24 Surface, line Lines
+clip to 18,18–48,48
+text 26,19 "\ue7b8" 24/400 AccentText
+clip to 60,18–282,48
+text 60,21 "Merge" 20/600 Text
+clip to 60,51–282,105
+text 60,51 "Several files into one" 18/400 TextSecondary
+# card, under the mouse
+fill 0,0 300×111 WarningBack
+round 0,0–298,109 corner 24 SurfaceAlt, line AccentText
+clip to 18,18–48,48
+text 26,19 "\ue7b8" 24/400 AccentText
+clip to 60,18–282,48
+text 60,21 "Merge" 20/600 Text
+clip to 60,51–282,105
+text 60,51 "Several files into one" 18/400 TextSecondary
+# card, pressed
+fill 0,0 300×111 WarningBack
+round 0,0–298,109 corner 24 Surface, line Lines
+clip to 18,18–48,48
+text 26,19 "\ue7b8" 24/400 AccentText
+clip to 60,18–282,48
+text 60,21 "Merge" 20/600 Text
+clip to 60,51–282,105
+text 60,51 "Several files into one" 18/400 TextSecondary
+# card, with the focus after a click
+fill 0,0 300×111 WarningBack
+round 0,0–298,109 corner 24 Surface, line Lines
+clip to 18,18–48,48
+text 26,19 "\ue7b8" 24/400 AccentText
+clip to 60,18–282,48
+text 60,21 "Merge" 20/600 Text
+clip to 60,51–282,105
+text 60,51 "Several files into one" 18/400 TextSecondary
+# card, with the focus after a key
+fill 0,0 300×111 WarningBack
+round 0,0–298,109 corner 24 Surface, line Text
+round 1,1–297,108 corner 22 Surface, line Text
+clip to 18,18–48,48
+text 26,19 "\ue7b8" 24/400 AccentText
+clip to 60,18–282,48
+text 60,21 "Merge" 20/600 Text
+clip to 60,51–282,105
+text 60,51 "Several files into one" 18/400 TextSecondary
+# card, disabled
+fill 0,0 300×111 WarningBack
+round 0,0–298,109 corner 24 Surface, line Lines
+clip to 18,18–48,48
+text 26,19 "\ue7b8" 24/400 AccentText
+clip to 60,18–282,48
+text 60,21 "Merge" 20/600 Text
+clip to 60,51–282,105
+text 60,51 "Several files into one" 18/400 TextSecondary
+# card, disabled, under the mouse
+fill 0,0 300×111 WarningBack
+round 0,0–298,109 corner 24 SurfaceAlt, line AccentText
+clip to 18,18–48,48
+text 26,19 "\ue7b8" 24/400 AccentText
+clip to 60,18–282,48
+text 60,21 "Merge" 20/600 Text
+clip to 60,51–282,105
+text 60,51 "Several files into one" 18/400 TextSecondary
+# glyph
+fill 0,0 42×42 WarningBack
+round 0,0–40,40 corner 12 Surface, line Lines
+clip to 0,0–42,42
+text 14,7 "\ue787" 24/400 Text
+# glyph, under the mouse
+fill 0,0 42×42 WarningBack
+round 0,0–40,40 corner 12 SurfaceAlt, line Lines
+clip to 0,0–42,42
+text 14,7 "\ue787" 24/400 Text
+# glyph, pressed
+fill 0,0 42×42 WarningBack
+round 0,0–40,40 corner 12 Control, line Lines
+clip to 0,0–42,42
+text 14,7 "\ue787" 24/400 Text
+# glyph, with the focus after a click
+fill 0,0 42×42 WarningBack
+round 0,0–40,40 corner 12 Surface, line Lines
+clip to 0,0–42,42
+text 14,7 "\ue787" 24/400 Text
+# glyph, with the focus after a key
+fill 0,0 42×42 WarningBack
+round 0,0–40,40 corner 12 Surface, line Text
+round 1,1–39,39 corner 10 Surface, line Text
+clip to 0,0–42,42
+text 14,7 "\ue787" 24/400 Text
+# glyph, disabled
+fill 0,0 42×42 WarningBack
+round 0,0–40,40 corner 12 SurfaceAlt, line Lines
+clip to 0,0–42,42
+text 14,7 "\ue787" 24/400 TextSecondary
+# glyph, disabled, under the mouse
+fill 0,0 42×42 WarningBack
+round 0,0–40,40 corner 12 SurfaceAlt, line Lines
+clip to 0,0–42,42
+text 14,7 "\ue787" 24/400 TextSecondary
+# chosen radio button
+fill 0,0 90×42 Surface
+round 0,0–88,40 corner 12 Selection, line AccentText
+clip to 0,0–90,42
+text 28,9 "Day" 20/400 Text
+# chosen radio button, under the mouse
+fill 0,0 90×42 Surface
+round 0,0–88,40 corner 12 Selection, line AccentText
+clip to 0,0–90,42
+text 28,9 "Day" 20/400 Text
+# chosen radio button, pressed
+fill 0,0 90×42 Surface
+round 0,0–88,40 corner 12 Selection, line AccentText
+clip to 0,0–90,42
+text 28,9 "Day" 20/400 Text
+# chosen radio button, with the focus after a click
+fill 0,0 90×42 Surface
+round 0,0–88,40 corner 12 Selection, line AccentText
+clip to 0,0–90,42
+text 28,9 "Day" 20/400 Text
+# chosen radio button, with the focus after a key
+fill 0,0 90×42 Surface
+round 0,0–88,40 corner 12 Selection, line Text
+round 1,1–87,39 corner 10 Selection, line Text
+clip to 0,0–90,42
+text 28,9 "Day" 20/400 Text
+# chosen radio button, disabled
+fill 0,0 90×42 Surface
+round 0,0–88,40 corner 12 SurfaceAlt, line Lines
+clip to 0,0–90,42
+text 28,9 "Day" 20/400 TextSecondary
+# chosen radio button, disabled, under the mouse
+fill 0,0 90×42 Surface
+round 0,0–88,40 corner 12 SurfaceAlt, line Lines
+clip to 0,0–90,42
+text 28,9 "Day" 20/400 TextSecondary

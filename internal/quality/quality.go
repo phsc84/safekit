@@ -85,7 +85,7 @@ func open() (*repo, error) {
 	if err := measure.ReadJSON(r.path("results.json"), &r.results); err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	if bad := r.project.Check(); len(bad) > 0 {
+	if bad := append(r.project.Check(), r.evidence.Check()...); len(bad) > 0 {
 		return nil, fmt.Errorf("%s", strings.Join(bad, "; "))
 	}
 	return r, nil

@@ -78,6 +78,19 @@ func (b *report) sizes(p *Project, r *Results) {
 
 func (b *report) evidence(r *Results, e *Evidence) {
 	b.line("\n## Failure tests\n")
+	if e.none() {
+		b.line("No operation changes files of the user: %s", cell(e.NoOperations))
+	} else {
+		b.operations(r, e)
+	}
+	b.line("\n## Full reviews\n")
+	b.line("| Date | Review | Serious defects | Items |\n|---|---|---|---|")
+	for _, rev := range e.Reviews {
+		b.line("| %s | %s | %d | %s |", rev.Date, cell(rev.What), rev.Serious, cell(rev.Items))
+	}
+}
+
+func (b *report) operations(r *Results, e *Evidence) {
 	b.line("| Operation | %s |\n|---|%s", strings.Join(Failures, " | "), strings.Repeat("---|", len(Failures)))
 	for _, op := range e.Operations {
 		row := "| " + op.Name + " |"
@@ -85,11 +98,6 @@ func (b *report) evidence(r *Results, e *Evidence) {
 			row += " " + failureCell(op.Tests[f], r.Tests) + " |"
 		}
 		b.line("%s", row)
-	}
-	b.line("\n## Full reviews\n")
-	b.line("| Date | Review | Serious defects | Items |\n|---|---|---|---|")
-	for _, rev := range e.Reviews {
-		b.line("| %s | %s | %d | %s |", rev.Date, cell(rev.What), rev.Serious, cell(rev.Items))
 	}
 }
 

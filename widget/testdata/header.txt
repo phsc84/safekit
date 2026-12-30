@@ -1,0 +1,37 @@
+# column
+fill 10,2 150×36 SurfaceAlt
+fill 10,37 150×1 Lines
+fill 159,8 1×24 Lines
+clip to 19,2–151,38
+text 19,8 "Folder" 20/400 Text
+# column of numbers
+fill 10,2 150×36 SurfaceAlt
+fill 10,37 150×1 Lines
+fill 159,8 1×24 Lines
+clip to 19,2–151,38
+text 107,8 "Size" 20/400 Text
+# check box
+fill 10,2 150×36 SurfaceAlt
+fill 10,37 150×1 Lines
+fill 159,8 1×24 Lines
+round 16,10–35,29 corner 6 Surface, line TextSecondary
+clip to 45,2–151,38
+text 45,8 "Folder" 20/400 Text
+# checked
+fill 10,2 150×36 SurfaceAlt
+fill 10,37 150×1 Lines
+fill 159,8 1×24 Lines
+round 16,10–35,29 corner 6 Accent, line Accent
+clip to 16,10–36,30
+text 19,6 "C" 24/400 OnAccent
+clip to 45,2–151,38
+text 45,8 "Folder" 20/400 Text
+# checked, without the icon font
+fill 10,2 150×36 SurfaceAlt
+fill 10,37 150×1 Lines
+fill 159,8 1×24 Lines
+round 16,10–35,29 corner 6 Accent, line Accent
+clip to 16,10–36,30
+text 16,9 "ok" 18/400 OnAccent
+clip to 45,2–151,38
+text 45,8 "Folder" 20/400 Text

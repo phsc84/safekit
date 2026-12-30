@@ -1,0 +1,277 @@
+# all items
+fill 0,0 240×400 SurfaceAlt
+fill 12,280 216×2 Lines
+round 12,12–226,61 corner 12 Control, line Control
+fill 12,24 5×27 SelectionBar
+clip to 24,12–54,63
+text 32,23 "a" 24/400 Text
+clip to 60,12–225,63
+text 60,26 "Dashboard" 20/400 Text
+clip to 24,63–228,96
+text 24,76 "Pictures" 17/400 TextSecondary
+clip to 24,96–54,147
+text 32,107 "b" 24/400 TextSecondary
+clip to 60,96–225,147
+text 60,110 "A name that ..." 20/400 TextSecondary
+clip to 24,147–54,198
+text 32,158 "c" 24/400 TextSecondary
+clip to 60,147–225,198
+text 60,161 "Hidden" 20/400 TextSecondary
+clip to 24,286–54,337
+text 32,297 "d" 24/400 TextSecondary
+clip to 60,286–225,337
+text 60,300 "Log" 20/400 TextSecondary
+clip to 24,337–54,388
+text 32,348 "e" 24/400 TextSecondary
+clip to 60,337–225,388
+text 60,351 "About" 20/400 TextSecondary
+# one hidden, two with counts
+fill 0,0 240×400 SurfaceAlt
+fill 12,280 216×2 Lines
+round 12,12–226,61 corner 12 Control, line Control
+fill 12,24 5×27 SelectionBar
+clip to 24,12–54,63
+text 32,23 "a" 24/400 Text
+round 199,25–224,49 corner 25 Accent, line Accent
+clip to 199,25–225,50
+text 207,27 "3" 17/400 OnAccent
+clip to 60,12–194,63
+text 60,26 "Dashboard" 20/400 Text
+clip to 24,63–228,96
+text 24,76 "Pictures" 17/400 TextSecondary
+clip to 24,96–54,147
+text 32,107 "b" 24/400 TextSecondary
+round 199,109–224,133 corner 25 Lines, line Lines
+clip to 199,109–225,134
+text 207,111 "1" 17/400 Text
+round 138,109–193,133 corner 25 Accent, line Accent
+clip to 138,109–194,134
+text 143,111 "12345" 17/400 OnAccent
+clip to 60,96–133,147
+text 60,110 "A n..." 20/400 TextSecondary
+clip to 24,286–54,337
+text 32,297 "d" 24/400 TextSecondary
+clip to 60,286–225,337
+text 60,300 "Log" 20/400 TextSecondary
+clip to 24,337–54,388
+text 32,348 "e" 24/400 TextSecondary
+clip to 60,337–225,388
+text 60,351 "About" 20/400 TextSecondary
+# the mouse on a row
+fill 0,0 240×400 SurfaceAlt
+fill 12,280 216×2 Lines
+round 12,12–226,61 corner 12 Control, line Control
+fill 12,24 5×27 SelectionBar
+clip to 24,12–54,63
+text 32,23 "a" 24/400 Text
+round 199,25–224,49 corner 25 Accent, line Accent
+clip to 199,25–225,50
+text 207,27 "3" 17/400 OnAccent
+clip to 60,12–194,63
+text 60,26 "Dashboard" 20/400 Text
+clip to 24,63–228,96
+text 24,76 "Pictures" 17/400 TextSecondary
+round 12,96–226,145 corner 12 Control, line Control
+clip to 24,96–54,147
+text 32,107 "b" 24/400 Text
+round 199,109–224,133 corner 25 Lines, line Lines
+clip to 199,109–225,134
+text 207,111 "1" 17/400 Text
+round 138,109–193,133 corner 25 Accent, line Accent
+clip to 138,109–194,134
+text 143,111 "12345" 17/400 OnAccent
+clip to 60,96–133,147
+text 60,110 "A n..." 20/400 Text
+clip to 24,286–54,337
+text 32,297 "d" 24/400 TextSecondary
+clip to 60,286–225,337
+text 60,300 "Log" 20/400 TextSecondary
+clip to 24,337–54,388
+text 32,348 "e" 24/400 TextSecondary
+clip to 60,337–225,388
+text 60,351 "About" 20/400 TextSecondary
+# the mouse on the selected row
+fill 0,0 240×400 SurfaceAlt
+fill 12,280 216×2 Lines
+round 12,12–226,61 corner 12 Control, line Control
+fill 12,24 5×27 SelectionBar
+clip to 24,12–54,63
+text 32,23 "a" 24/400 Text
+round 199,25–224,49 corner 25 Accent, line Accent
+clip to 199,25–225,50
+text 207,27 "3" 17/400 OnAccent
+clip to 60,12–194,63
+text 60,26 "Dashboard" 20/400 Text
+clip to 24,63–228,96
+text 24,76 "Pictures" 17/400 TextSecondary
+clip to 24,96–54,147
+text 32,107 "b" 24/400 TextSecondary
+round 199,109–224,133 corner 25 Lines, line Lines
+clip to 199,109–225,134
+text 207,111 "1" 17/400 Text
+round 138,109–193,133 corner 25 Accent, line Accent
+clip to 138,109–194,134
+text 143,111 "12345" 17/400 OnAccent
+clip to 60,96–133,147
+text 60,110 "A n..." 20/400 TextSecondary
+clip to 24,286–54,337
+text 32,297 "d" 24/400 TextSecondary
+clip to 60,286–225,337
+text 60,300 "Log" 20/400 TextSecondary
+clip to 24,337–54,388
+text 32,348 "e" 24/400 TextSecondary
+clip to 60,337–225,388
+text 60,351 "About" 20/400 TextSecondary
+# the focus after a click
+fill 0,0 240×400 SurfaceAlt
+fill 12,280 216×2 Lines
+round 12,12–226,61 corner 12 Control, line Control
+fill 12,24 5×27 SelectionBar
+clip to 24,12–54,63
+text 32,23 "a" 24/400 Text
+round 199,25–224,49 corner 25 Accent, line Accent
+clip to 199,25–225,50
+text 207,27 "3" 17/400 OnAccent
+clip to 60,12–194,63
+text 60,26 "Dashboard" 20/400 Text
+clip to 24,63–228,96
+text 24,76 "Pictures" 17/400 TextSecondary
+clip to 24,96–54,147
+text 32,107 "b" 24/400 TextSecondary
+round 199,109–224,133 corner 25 Lines, line Lines
+clip to 199,109–225,134
+text 207,111 "1" 17/400 Text
+round 138,109–193,133 corner 25 Accent, line Accent
+clip to 138,109–194,134
+text 143,111 "12345" 17/400 OnAccent
+clip to 60,96–133,147
+text 60,110 "A n..." 20/400 TextSecondary
+clip to 24,286–54,337
+text 32,297 "d" 24/400 TextSecondary
+clip to 60,286–225,337
+text 60,300 "Log" 20/400 TextSecondary
+clip to 24,337–54,388
+text 32,348 "e" 24/400 TextSecondary
+clip to 60,337–225,388
+text 60,351 "About" 20/400 TextSecondary
+# the focus after a key
+fill 0,0 240×400 SurfaceAlt
+fill 12,280 216×2 Lines
+clip to 24,12–54,63
+text 32,23 "a" 24/400 TextSecondary
+round 199,25–224,49 corner 25 Accent, line Accent
+clip to 199,25–225,50
+text 207,27 "3" 17/400 OnAccent
+clip to 60,12–194,63
+text 60,26 "Dashboard" 20/400 TextSecondary
+clip to 24,63–228,96
+text 24,76 "Pictures" 17/400 TextSecondary
+round 12,96–226,145 corner 12 Control, line Text
+round 13,97–225,144 corner 10 Control, line Text
+fill 12,108 5×27 SelectionBar
+clip to 24,96–54,147
+text 32,107 "b" 24/400 Text
+round 199,109–224,133 corner 25 Lines, line Lines
+clip to 199,109–225,134
+text 207,111 "1" 17/400 Text
+round 138,109–193,133 corner 25 Accent, line Accent
+clip to 138,109–194,134
+text 143,111 "12345" 17/400 OnAccent
+clip to 60,96–133,147
+text 60,110 "A n..." 20/400 Text
+clip to 24,286–54,337
+text 32,297 "d" 24/400 TextSecondary
+clip to 60,286–225,337
+text 60,300 "Log" 20/400 TextSecondary
+clip to 24,337–54,388
+text 32,348 "e" 24/400 TextSecondary
+clip to 60,337–225,388
+text 60,351 "About" 20/400 TextSecondary
+# a click takes the outline away
+fill 0,0 240×400 SurfaceAlt
+fill 12,280 216×2 Lines
+clip to 24,12–54,63
+text 32,23 "a" 24/400 TextSecondary
+round 199,25–224,49 corner 25 Accent, line Accent
+clip to 199,25–225,50
+text 207,27 "3" 17/400 OnAccent
+clip to 60,12–194,63
+text 60,26 "Dashboard" 20/400 TextSecondary
+clip to 24,63–228,96
+text 24,76 "Pictures" 17/400 TextSecondary
+round 12,96–226,145 corner 12 Control, line Control
+fill 12,108 5×27 SelectionBar
+clip to 24,96–54,147
+text 32,107 "b" 24/400 Text
+round 199,109–224,133 corner 25 Lines, line Lines
+clip to 199,109–225,134
+text 207,111 "1" 17/400 Text
+round 138,109–193,133 corner 25 Accent, line Accent
+clip to 138,109–194,134
+text 143,111 "12345" 17/400 OnAccent
+clip to 60,96–133,147
+text 60,110 "A n..." 20/400 Text
+clip to 24,286–54,337
+text 32,297 "d" 24/400 TextSecondary
+clip to 60,286–225,337
+text 60,300 "Log" 20/400 TextSecondary
+clip to 24,337–54,388
+text 32,348 "e" 24/400 TextSecondary
+clip to 60,337–225,388
+text 60,351 "About" 20/400 TextSecondary
+# the focus after Tab, without the icon font
+fill 0,0 240×400 SurfaceAlt
+fill 12,280 216×2 Lines
+clip to 24,12–54,63
+text 33,26 "1" 20/400 TextSecondary
+round 199,25–224,49 corner 25 Accent, line Accent
+clip to 199,25–225,50
+text 207,27 "3" 17/400 OnAccent
+clip to 60,12–194,63
+text 60,26 "Dashboard" 20/400 TextSecondary
+clip to 24,63–228,96
+text 24,76 "Pictures" 17/400 TextSecondary
+round 12,96–226,145 corner 12 Control, line Text
+round 13,97–225,144 corner 10 Control, line Text
+fill 12,108 5×27 SelectionBar
+clip to 24,96–54,147
+text 33,110 "2" 20/400 Text
+round 199,109–224,133 corner 25 Lines, line Lines
+clip to 199,109–225,134
+text 207,111 "1" 17/400 Text
+round 138,109–193,133 corner 25 Accent, line Accent
+clip to 138,109–194,134
+text 143,111 "12345" 17/400 OnAccent
+clip to 60,96–133,147
+text 60,110 "A n..." 20/400 Text
+clip to 24,286–54,337
+text 33,300 "4" 20/400 TextSecondary
+clip to 60,286–225,337
+text 60,300 "Log" 20/400 TextSecondary
+clip to 24,337–54,388
+text 33,351 "5" 20/400 TextSecondary
+clip to 60,337–225,388
+text 60,351 "About" 20/400 TextSecondary
+# no item at the bottom
+fill 0,0 240×400 SurfaceAlt
+clip to 24,12–54,63
+text 33,26 "1" 20/400 TextSecondary
+round 199,25–224,49 corner 25 Accent, line Accent
+clip to 199,25–225,50
+text 207,27 "3" 17/400 OnAccent
+clip to 60,12–194,63
+text 60,26 "Dashboard" 20/400 TextSecondary
+clip to 24,63–228,96
+text 24,76 "Pictures" 17/400 TextSecondary
+round 12,96–226,145 corner 12 Control, line Control
+fill 12,108 5×27 SelectionBar
+clip to 24,96–54,147
+text 33,110 "2" 20/400 Text
+round 199,109–224,133 corner 25 Lines, line Lines
+clip to 199,109–225,134
+text 207,111 "1" 17/400 Text
+round 138,109–193,133 corner 25 Accent, line Accent
+clip to 138,109–194,134
+text 143,111 "12345" 17/400 OnAccent
+clip to 60,96–133,147
+text 60,110 "A n..." 20/400 Text

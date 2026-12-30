@@ -1,9 +1,11 @@
 package quality
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -49,10 +51,10 @@ func TestCheck(t *testing.T) {
 	root := small(t, map[string]string{
 		"gui.cover": "mode: set\nex.org/m/a/a.go:5.16,5.26 1 1\n",
 		// Found by the real tools: gofmt, vet. By the others: what say/ holds.
-		"b/b.go":          "package b\n\nvar x int\n\nfunc F()  { x = x }\n",
-		"say/staticcheck": "b/b.go:5:1: bad (SA1)\n",
-		"say/govulncheck": "Scanning\nVulnerability #1: GO-1\nMore about it\n",
-		"say/deadcode":    "b/b.go:5:6: unreachable func: F\n",
+		"b/b.go":            "package b\n\nvar x int\n\nfunc F()  { x = x }\n",
+		"say/staticcheck":   "b/b.go:5:1: bad (SA1)\n",
+		"say/govulncheck":   "Scanning\nVulnerability #1: GO-1\nMore about it\n",
+		"say/deadcode-test": "b/b.go:5:6: unreachable func: F\n",
 	})
 	testproject.Commit(t)
 	if err := Run([]string{"check", "-profile", "gui=gui.cover"}); err != nil {
@@ -77,6 +79,9 @@ func TestCheck(t *testing.T) {
 	if len(r.Commit) != 7 || r.Date == "" || r.Sources["a"] == "" || r.Size.Files != 2 {
 		t.Errorf("commit %q, date %q, sources %v, size %+v", r.Commit, r.Date, r.Sources, r.Size)
 	}
+	if out := testproject.Printed(t); !strings.Contains(out, "Level 0. Report: docs/quality/REPORT.md") {
+		t.Errorf("printed\n%s", out)
+	}
 	report, err := os.ReadFile(filepath.Join(root, "docs", "quality", "REPORT.md"))
 	if err != nil || !strings.HasPrefix(string(report), "# m: quality report") || !strings.Contains(string(report), "**Level 0") {
 		t.Errorf("report: %v\n%.300s", err, report)
@@ -86,7 +91,7 @@ func TestCheck(t *testing.T) {
 // Clean tools have no findings, whatever they print about downloads; a test
 // that fails is one, and a changed file is named with the commit.
 func TestCheckWithAFailingTest(t *testing.T) {
-	small(t, nil)
+	small(t, map[string]string{"docs/quality/results.json": `{"profiles": ["gui"]}`})
 	testproject.Commit(t)
 	testproject.Write(t, ".", map[string]string{"a/b_test.go": "package a\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { t.Error(\"no\") }\n"})
 	if err := Run([]string{"check"}); err != nil {
@@ -100,6 +105,12 @@ func TestCheckWithAFailingTest(t *testing.T) {
 	}
 	if !slices.ContainsFunc(r.Checks["tests"], func(s string) bool { return strings.HasPrefix(s, "--- FAIL: TestB") }) {
 		t.Errorf("tests: %q", r.Checks["tests"])
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, "b_test.go:5: no") {
+		t.Errorf("why the test fails was not printed:\n%s", out)
+	}
+	if len(r.Profiles) != 0 {
+		t.Errorf("a profile of the last measurement still counts: %q", r.Profiles)
 	}
 	if !strings.HasSuffix(r.Commit, " with changes") {
 		t.Errorf("commit %q", r.Commit)
@@ -171,9 +182,15 @@ func TestGuard(t *testing.T) {
 	if err := Run([]string{"guard"}); err != nil {
 		t.Errorf("nothing is above a limit: %v", err)
 	}
+	if out := testproject.Printed(t); out != "No function or file went above a limit.\n" {
+		t.Errorf("printed %q", out)
+	}
 	testproject.Write(t, ".", long(120))
 	if err := Run([]string{"guard"}); err == nil || !strings.Contains(err.Error(), "1 places") {
 		t.Errorf("a long function is new: %v", err)
+	}
+	if out := testproject.Printed(t); out != "a/long.go Long: lines 122\n" {
+		t.Errorf("printed %q", out)
 	}
 	if err := measure.WriteJSON("docs/quality/results.json", measure.Results{Size: measure.Size{Over: []measure.Over{
 		{Name: "a/long.go Long", Measure: measure.Lines, Value: 122}}}}); err != nil {
@@ -204,6 +221,9 @@ func TestCallsThatCannotWork(t *testing.T) {
 	for _, args := range [][]string{nil, {"other"}} {
 		if err := Run(args); ExitCode(err) != 2 {
 			t.Errorf("%v: %v, exit code %d", args, err, ExitCode(err))
+		}
+		if out := testproject.Printed(t); !strings.HasPrefix(out, "Usage: go tool quality") {
+			t.Errorf("%v: printed %q", args, out)
 		}
 	}
 	if ExitCode(errors.New("x")) != 1 {
@@ -237,6 +257,10 @@ func TestCallsThatCannotWork(t *testing.T) {
 			t.Errorf("%v without project.json: %v", args, err)
 		}
 	}
+	testproject.Write(t, ".", map[string]string{"go.mod": "modul x\n"})
+	if err := Run([]string{"guard"}); err == nil || !strings.Contains(err.Error(), "go list -m") {
+		t.Errorf("a broken go.mod: %v", err)
+	}
 	t.Chdir(t.TempDir())
 	if err := Run([]string{"guard"}); err == nil {
 		t.Error("outside a module")
@@ -251,6 +275,9 @@ func TestTool(t *testing.T) {
 	goCache := must(output("", nil, "go", "env", "GOCACHE"))
 	t.Setenv("GOCACHE", strings.TrimSpace(goCache))
 	t.Setenv("GOPROXY", "off")
+	if got, err := Tool(".", "lint", "go tool"); err == nil {
+		t.Errorf("a tool go.mod does not name: %q", got)
+	}
 	t.Setenv("LocalAppData", cache)
 	t.Setenv("XDG_CACHE_HOME", cache)
 	if runtime.GOOS == "darwin" {
@@ -258,6 +285,9 @@ func TestTool(t *testing.T) {
 	}
 	if _, err := Tool(".", "lint", "ex.org/none/lint@v1.0.0"); err == nil || !strings.Contains(err.Error(), "go install") {
 		t.Errorf("a tool that can't be installed: %v", err)
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, "installing ex.org/none/lint@v1.0.0") {
+		t.Errorf("printed %q", out)
 	}
 	exe := filepath.Join(cache, "quality-tools", "lint-1.0.0", "lint")
 	if runtime.GOOS == "windows" {
@@ -278,13 +308,16 @@ func TestTool(t *testing.T) {
 // left out here: these mutants only compute.
 func TestMutantsFromPrepareToMerge(t *testing.T) {
 	small(t, map[string]string{
-		"docs/quality/project.json": strings.Replace(projectJSON, "{", `{"sandbox": {
+		"docs/quality/project.json": strings.Replace(strings.Replace(projectJSON, `["a"]`, `["a", "where"]`, 1), "{", `{"sandbox": {
 			"replace": {"where/where.go": "where/testdata/where.go.txt"}, "skip": {"TestOutside": "needs what the sandbox forbids"}}, `, 1),
 		"where/where.go":              "package where\n\nfunc Sandbox() bool { return false }\n",
 		"where/testdata/where.go.txt": "package where\n\nfunc Sandbox() bool { return true }\n",
 		"a/where_test.go": "package a\n\nimport (\n\t\"testing\"\n\n\t\"ex.org/m/where\"\n)\n\n" +
 			"func TestInside(t *testing.T) {\n\tif !where.Sandbox() {\n\t\tt.Error(\"the file was not replaced\")\n\t}\n}\n\n" +
 			"func TestOutside(t *testing.T) {\n\tif where.Sandbox() {\n\t\tt.Error(\"the test was not skipped\")\n\t}\n}\n",
+		// -src: a test finds the files of its package.
+		"a/folder_test.go": "package a\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\n" +
+			"func TestFolder(t *testing.T) {\n\tif _, err := os.Stat(\"a.go\"); err != nil {\n\t\tt.Error(err)\n\t}\n}\n",
 	})
 	r, err := open()
 	if err != nil {
@@ -301,10 +334,20 @@ func TestMutantsFromPrepareToMerge(t *testing.T) {
 	if err := Run([]string{"prepare", "-out", out, "-only", "a"}); err != nil {
 		t.Fatal(err)
 	}
+	if text := testproject.Printed(t); !regexp.MustCompile(`(?m)^a: \d+ mutants, \d+ to try$`).MatchString(text) {
+		t.Errorf("printed %q", text)
+	}
+	if _, err := os.Stat(filepath.Join(out, "where")); err == nil {
+		t.Error("-only built another package too")
+	}
 	t.Setenv("GITHUB_ACTIONS", "true")
 	t.Setenv("RUNNER_ENVIRONMENT", "github-hosted")
+	testproject.Printed(t)
 	if err := Run([]string{"run", "-src", "-j", "2", "-dir", out}); err != nil {
 		t.Fatal(err)
+	}
+	if text := testproject.Printed(t); !regexp.MustCompile(`(?m)^a: \d+ of \d+ noticed`).MatchString(text) {
+		t.Errorf("printed %q", text)
 	}
 	if err := Run([]string{"merge", out}); err != nil {
 		t.Fatal(err)
@@ -419,5 +462,153 @@ func TestDamagedFilesOfTheMutants(t *testing.T) {
 	var res map[string]*measure.Mutation
 	if err := measure.ReadJSON("none/a/result.json", &res); err != nil || res["a"] == nil || res["a"].Error == "" {
 		t.Errorf("without a test program: %+v, %v", res["a"], err)
+	}
+}
+
+// A tool runs for the system asked for. One that fails and says nothing did not
+// work; that is no result without findings.
+func TestFindings(t *testing.T) {
+	small(t, map[string]string{"say/staticcheck": "for $GOOS and $GOARCH, cgo $CGO_ENABLED\n\n", "say/govulncheck": "Scanning\n"})
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tool := func(name string) []string {
+		command, err := Tool(".", name, "go tool")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return append(command, "./...")
+	}
+	got, err := r.findings("staticcheck", "plan9/386", tool("staticcheck"))
+	if err != nil || !slices.Equal(got, []string{"for plan9 and 386, cgo 0"}) {
+		t.Errorf("got %q, %v", got, err)
+	}
+	if got, err := r.findings("govulncheck", testproject.System, tool("govulncheck")); err == nil {
+		t.Errorf("a tool that did not work: %q", got)
+	}
+}
+
+// go test that does not even start is no result without failures.
+func TestCoverageNeedsGoTest(t *testing.T) {
+	small(t, nil)
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.results.Checks = map[string][]string{}
+	t.Setenv("GOFLAGS", "-no-such-flag")
+	if err := r.coverage(nil); err == nil || !strings.Contains(err.Error(), "no-such-flag") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestOutput(t *testing.T) {
+	got, err := output("", []string{"GOOS=plan9"}, "go", "env", "GOOS")
+	if err != nil || strings.TrimSpace(got) != "plan9" {
+		t.Errorf("got %q, %v", got, err)
+	}
+	if _, err := output("", nil, "go", "nonsense"); err == nil || !strings.Contains(err.Error(), "go nonsense: ") || !strings.Contains(err.Error(), "unknown command") {
+		t.Errorf("got %v", err)
+	}
+}
+
+// The first five lines that say what failed.
+func TestFailure(t *testing.T) {
+	log := "=== RUN TestA\n--- FAIL: TestA (0.0s)\n    a_test.go:5: wrong\nother\npanic: x\n"
+	if got := failure(log); got != "--- FAIL: TestA (0.0s) / a_test.go:5: wrong / panic: x" {
+		t.Errorf("got %q", got)
+	}
+	if got := failure(strings.Repeat("panic: x\n", 9)); strings.Count(got, "panic") != 5 {
+		t.Errorf("got %q", got)
+	}
+	if got := failure("PASS\n\nException 0xc0000005\nPC=1\n"); got != "PASS / Exception 0xc0000005 / PC=1" {
+		t.Errorf("got %q", got)
+	}
+	if got := failure(""); got != "" {
+		t.Errorf("got %q", got)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	if got := late(ctx); got != "" {
+		t.Errorf("got %q", got)
+	}
+	cancel()
+	if got := late(ctx); got != ", stopped after its time limit" {
+		t.Errorf("got %q", got)
+	}
+}
+
+// A tool that crashes ends the measurement: its part must not count as clean.
+func TestCheckStopsWhenAToolCrashes(t *testing.T) {
+	small(t, map[string]string{"say/govulncheck": "Scanning\n"}) // no finding, but an exit code
+	testproject.Commit(t)
+	if err := Run([]string{"check"}); err == nil || !strings.HasPrefix(err.Error(), "govulncheck "+testproject.System) {
+		t.Errorf("got %v", err)
+	}
+}
+
+// What go vet says without finding anything, such as downloads, is no finding;
+// what it finds is.
+func TestVetWithoutFindings(t *testing.T) {
+	small(t, map[string]string{"quiet/main.go": "package main\n\nfunc main() { println(\"go: downloading x\") }\n"})
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]int{"vet": 0, "govulncheck": 0, "staticcheck": 1} {
+		if got, err := r.findings(name, "", []string{"go", "run", "./quiet"}); err != nil || len(got) != want {
+			t.Errorf("%s: %q, %v; want %d", name, got, err, want)
+		}
+	}
+}
+
+// The files are those Git knows; without Git, nothing is measured. Two results
+// of the same state are the same text, so lists have an order.
+func TestFilesAndTestsHaveAnOrder(t *testing.T) {
+	small(t, map[string]string{
+		"docs/quality/evidence.json": `{"operations": [{"name": "save", "tests": {"crash": "b TestB", "cancel": "a TestA", "disk full": "b TestB", "drive missing": "a TestA2"}}]}`,
+		"a/z_test.go":                "package a\n\nimport \"testing\"\n\nfunc TestA2(t *testing.T) {}\n\nfunc TestA(t *testing.T) {}\n",
+		"b/b_test.go":                "package b\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
+		"a/a_test.go":                "package a\n",
+	})
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(must(os.Getwd())))
+	if _, err := r.size(); err == nil {
+		t.Error("size without Git")
+	}
+	if _, err := r.tests(); err == nil {
+		t.Error("tests without Git")
+	}
+	testproject.Commit(t)
+	got, err := r.tests()
+	if err != nil || !slices.Equal(got, []string{"a TestA", "a TestA2", "b TestB"}) {
+		t.Errorf("got %q, %v", got, err)
+	}
+	r.results.Checks = map[string][]string{}
+	testproject.Write(t, ".", map[string]string{"p": "mode: set\n"})
+	if err := r.coverage(map[string]string{"z": "p", "mac": "p", "gui": "p", "b": "p"}); err != nil || !slices.Equal(r.results.Profiles, []string{"b", "gui", "mac", "z"}) {
+		t.Errorf("profiles %q, %v", r.results.Profiles, err)
+	}
+}
+
+// -n limits the mutants, and each package gets the reason when it has no result.
+func TestPrepareAFewMutants(t *testing.T) {
+	small(t, map[string]string{"a/bad_test.go": "package a\n\nimport \"testing\"\n\nfunc TestBad(t *testing.T) { t.Error(\"always\") }\n"})
+	if err := Run([]string{"prepare", "-out", "out", "-n", "1"}); err != nil {
+		t.Fatal(err)
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, " mutants, 1 to try") {
+		t.Errorf("printed %q", out)
+	}
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("RUNNER_ENVIRONMENT", "github-hosted")
+	if err := Run([]string{"run", "-src", "-dir", "out"}); err != nil {
+		t.Fatal(err)
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, "a: the tests fail without a mutant: TestBad: ") || !strings.Contains(out, "always") {
+		t.Errorf("printed %q", out)
 	}
 }

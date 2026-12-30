@@ -185,6 +185,7 @@ var (
 	comctl32 = windows.NewLazySystemDLL("comctl32.dll")
 	shcore   = windows.NewLazySystemDLL("shcore.dll")
 	kernel32 = windows.NewLazySystemDLL("kernel32.dll")
+	msftedit = windows.NewLazySystemDLL("Msftedit.dll")
 
 	procRegisterClassExW         = user32.NewProc("RegisterClassExW")
 	procCreateWindowExW          = user32.NewProc("CreateWindowExW")
@@ -257,10 +258,14 @@ func InitCommonControls() error {
 	return nil
 }
 
-// LoadRichEdit loads the rich edit control (MSFTEDIT_CLASS).
+// LoadRichEdit loads the rich edit control (MSFTEDIT_CLASS). user32.dll has to be there before it: Windows
+// unloads the DLLs in reverse order when the program ends, and on Windows Server 2025 the rich edit then uses
+// gdi32.dll once more, which crashes when that one is gone.
 func LoadRichEdit() error {
-	if _, err := windows.LoadLibrary("Msftedit.dll"); err != nil {
-		return fmt.Errorf("loading Msftedit.dll: %w", err)
+	for _, dll := range []*windows.LazyDLL{user32, msftedit} {
+		if err := dll.Load(); err != nil {
+			return fmt.Errorf("loading %s: %w", dll.Name, err)
+		}
 	}
 	return nil
 }

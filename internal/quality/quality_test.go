@@ -53,7 +53,18 @@ func Unused(n int) flag {
 }
 `, `package a
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// Without -src, each run has a folder of its own.
+func TestFolder(t *testing.T) {
+	if dir, _ := os.Getwd(); filepath.Base(dir) != filepath.Base(os.Getenv("TMP")) {
+		t.Error(dir)
+	}
+}
 
 func Test(t *testing.T) {
 	if Max(1, 2) != 2 || Max(2, 1) != 2 || Loop(4) != 6 {
@@ -101,8 +112,8 @@ func TestNoSandboxHere(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		t.Skip("depends on the sandbox the test itself runs in")
 	}
-	if sandboxed() == nil {
-		t.Error("mutants would run on this computer")
+	if err := sandboxed(); err == nil || !strings.Contains(err.Error(), "could delete files here") {
+		t.Errorf("mutants on this computer: %v", err)
 	}
 	if err := run([]string{"-dir", t.TempDir()}); err == nil || !strings.Contains(err.Error(), "sandbox") {
 		t.Errorf("run: %v", err)

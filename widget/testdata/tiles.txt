@@ -1,0 +1,447 @@
+# no tile
+fill 0,0 620×520 Surface
+clip to 30,60–590,520
+text 249,60 "No page yet" 20/400 TextSecondary
+fill 0,0 620×1 Lines
+fill 0,519 620×1 Lines
+fill 0,0 1×520 Lines
+fill 619,0 1×520 Lines
+# no tile, with the focus
+fill 0,0 620×520 Surface
+clip to 30,60–590,520
+text 249,60 "No page yet" 20/400 TextSecondary
+fill 0,0 620×1 Lines
+fill 0,519 620×1 Lines
+fill 0,0 1×520 Lines
+fill 619,0 1×520 Lines
+fill 0,0 620×3 Text
+fill 0,517 620×3 Text
+fill 0,0 3×520 Text
+fill 617,0 3×520 Text
+# tiles
+fill 0,0 620×520 Surface
+round 12,12–200,241 corner 12 Surface, line Surface
+picture 32,58 150×75 from 0,0 40×20
+fill 32,58 150×1 Lines
+fill 32,132 150×1 Lines
+fill 32,58 1×75 Lines
+fill 181,58 1×75 Lines
+clip to 91,180–122,207
+text 91,182 "One" 18/400 Text
+clip to 21,207–193,234
+text 98,210 "A4" 17/400 TextSecondary
+round 214,12–402,241 corner 12 Selection, line Accent
+fill 234,58 150×75 SurfaceAlt
+fill 234,58 150×1 Lines
+fill 234,132 150×1 Lines
+fill 234,58 1×75 Lines
+fill 383,58 1×75 Lines
+clip to 223,180–247,207
+text 228,180 "C" 24/400 Success
+clip to 253,180–359,207
+text 253,182 "A capti..." 18/400 Text
+clip to 368,180–395,207
+text 368,183 "new" 17/400 AccentText
+clip to 223,207–395,234
+text 223,210 "A description th..." 17/400 TextSecondary
+round 416,12–604,241 corner 12 Surface, line Surface
+fill 455,21 112×150 SurfaceAlt
+fill 455,21 112×1 Lines
+fill 455,170 112×1 Lines
+fill 455,21 1×150 Lines
+fill 566,21 1×150 Lines
+clip to 455,21–567,171
+text 466,86 "No preview" 17/400 TextSecondary
+clip to 470,180–494,207
+text 475,180 "E" 24/400 Error
+clip to 500,180–551,207
+text 500,182 "Three" 18/400 Text
+round 12,255–200,484 corner 12 Surface, line Surface
+fill 32,283 150×112 SurfaceAlt
+fill 32,283 150×1 Lines
+fill 32,394 150×1 Lines
+fill 32,283 1×112 Lines
+fill 181,283 1×112 Lines
+clip to 77,423–118,450
+text 77,425 "Four" 18/400 Text
+clip to 127,423–193,450
+text 127,426 "x" 17/400 AccentText
+round 214,255–402,484 corner 12 Surface, line Surface
+picture 271,264 75×150 from 0,0 20×40
+fill 271,264 75×1 Lines
+fill 271,413 75×1 Lines
+fill 271,264 1×150 Lines
+fill 345,264 1×150 Lines
+clip to 288,423–329,450
+text 288,425 "Five" 18/400 Text
+round 416,255–604,484 corner 12 Surface, line Surface
+fill 436,264 150×150 SurfaceAlt
+fill 436,264 150×1 Lines
+fill 436,413 150×1 Lines
+fill 436,264 1×150 Lines
+fill 585,264 1×150 Lines
+clip to 436,264–586,414
+text 466,329 "No preview" 17/400 TextSecondary
+clip to 495,423–526,450
+text 495,425 "Six" 18/400 Text
+fill 0,0 620×1 Lines
+fill 0,519 620×1 Lines
+fill 0,0 1×520 Lines
+fill 619,0 1×520 Lines
+# the focus, and the mouse on the fourth
+fill 0,0 620×520 Surface
+round 12,12–200,241 corner 12 Surface, line Surface
+picture 32,58 150×75 from 0,0 40×20
+fill 32,58 150×1 Lines
+fill 32,132 150×1 Lines
+fill 32,58 1×75 Lines
+fill 181,58 1×75 Lines
+clip to 91,180–122,207
+text 91,182 "One" 18/400 Text
+clip to 21,207–193,234
+text 98,210 "A4" 17/400 TextSecondary
+round 214,12–402,241 corner 12 Selection, line Text
+round 215,13–401,240 corner 12 Selection, line Text
+fill 234,58 150×75 SurfaceAlt
+fill 234,58 150×1 Lines
+fill 234,132 150×1 Lines
+fill 234,58 1×75 Lines
+fill 383,58 1×75 Lines
+clip to 223,180–247,207
+text 228,180 "C" 24/400 Success
+clip to 253,180–359,207
+text 253,182 "A capti..." 18/400 Text
+clip to 368,180–395,207
+text 368,183 "new" 17/400 AccentText
+clip to 223,207–395,234
+text 223,210 "A description th..." 17/400 TextSecondary
+round 416,12–604,241 corner 12 Surface, line Surface
+fill 455,21 112×150 SurfaceAlt
+fill 455,21 112×1 Lines
+fill 455,170 112×1 Lines
+fill 455,21 1×150 Lines
+fill 566,21 1×150 Lines
+clip to 455,21–567,171
+text 466,86 "No preview" 17/400 TextSecondary
+clip to 470,180–494,207
+text 475,180 "E" 24/400 Error
+clip to 500,180–551,207
+text 500,182 "Three" 18/400 Text
+round 12,255–200,484 corner 12 SurfaceAlt, line SurfaceAlt
+fill 32,283 150×112 SurfaceAlt
+fill 32,283 150×1 Lines
+fill 32,394 150×1 Lines
+fill 32,283 1×112 Lines
+fill 181,283 1×112 Lines
+clip to 77,423–118,450
+text 77,425 "Four" 18/400 Text
+clip to 127,423–193,450
+text 127,426 "x" 17/400 AccentText
+round 214,255–402,484 corner 12 Surface, line Surface
+picture 271,264 75×150 from 0,0 20×40
+fill 271,264 75×1 Lines
+fill 271,413 75×1 Lines
+fill 271,264 1×150 Lines
+fill 345,264 1×150 Lines
+clip to 288,423–329,450
+text 288,425 "Five" 18/400 Text
+round 416,255–604,484 corner 12 Surface, line Surface
+fill 436,264 150×150 SurfaceAlt
+fill 436,264 150×1 Lines
+fill 436,413 150×1 Lines
+fill 436,264 1×150 Lines
+fill 585,264 1×150 Lines
+clip to 436,264–586,414
+text 466,329 "No preview" 17/400 TextSecondary
+clip to 495,423–526,450
+text 495,425 "Six" 18/400 Text
+fill 0,0 620×1 Lines
+fill 0,519 620×1 Lines
+fill 0,0 1×520 Lines
+fill 619,0 1×520 Lines
+# dragged before the third
+fill 0,0 620×520 Surface
+round 12,12–200,241 corner 12 Surface, line Surface
+picture 32,58 150×75 from 0,0 40×20
+fill 32,58 150×1 Lines
+fill 32,132 150×1 Lines
+fill 32,58 1×75 Lines
+fill 181,58 1×75 Lines
+clip to 91,180–122,207
+text 91,182 "One" 18/400 Text
+clip to 21,207–193,234
+text 98,210 "A4" 17/400 TextSecondary
+round 214,12–402,241 corner 12 Selection, line Text
+round 215,13–401,240 corner 12 Selection, line Text
+fill 234,58 150×75 SurfaceAlt
+fill 234,58 150×1 Lines
+fill 234,132 150×1 Lines
+fill 234,58 1×75 Lines
+fill 383,58 1×75 Lines
+clip to 223,180–247,207
+text 228,180 "C" 24/400 Success
+clip to 253,180–359,207
+text 253,182 "A capti..." 18/400 Text
+clip to 368,180–395,207
+text 368,183 "new" 17/400 AccentText
+clip to 223,207–395,234
+text 223,210 "A description th..." 17/400 TextSecondary
+round 416,12–604,241 corner 12 Surface, line Surface
+fill 455,21 112×150 SurfaceAlt
+fill 455,21 112×1 Lines
+fill 455,170 112×1 Lines
+fill 455,21 1×150 Lines
+fill 566,21 1×150 Lines
+clip to 455,21–567,171
+text 466,86 "No preview" 17/400 TextSecondary
+clip to 470,180–494,207
+text 475,180 "E" 24/400 Error
+clip to 500,180–551,207
+text 500,182 "Three" 18/400 Text
+round 12,255–200,484 corner 12 SurfaceAlt, line SurfaceAlt
+fill 32,283 150×112 SurfaceAlt
+fill 32,283 150×1 Lines
+fill 32,394 150×1 Lines
+fill 32,283 1×112 Lines
+fill 181,283 1×112 Lines
+clip to 77,423–118,450
+text 77,425 "Four" 18/400 Text
+clip to 127,423–193,450
+text 127,426 "x" 17/400 AccentText
+round 214,255–402,484 corner 12 Surface, line Surface
+picture 271,264 75×150 from 0,0 20×40
+fill 271,264 75×1 Lines
+fill 271,413 75×1 Lines
+fill 271,264 1×150 Lines
+fill 345,264 1×150 Lines
+clip to 288,423–329,450
+text 288,425 "Five" 18/400 Text
+round 416,255–604,484 corner 12 Surface, line Surface
+fill 436,264 150×150 SurfaceAlt
+fill 436,264 150×1 Lines
+fill 436,413 150×1 Lines
+fill 436,264 1×150 Lines
+fill 585,264 1×150 Lines
+clip to 436,264–586,414
+text 466,329 "No preview" 17/400 TextSecondary
+clip to 495,423–526,450
+text 495,425 "Six" 18/400 Text
+fill 408,12 5×231 Accent
+fill 0,0 620×1 Lines
+fill 0,519 620×1 Lines
+fill 0,0 1×520 Lines
+fill 619,0 1×520 Lines
+# dragged to the end
+fill 0,0 620×520 Surface
+round 12,12–200,241 corner 12 Surface, line Surface
+picture 32,58 150×75 from 0,0 40×20
+fill 32,58 150×1 Lines
+fill 32,132 150×1 Lines
+fill 32,58 1×75 Lines
+fill 181,58 1×75 Lines
+clip to 91,180–122,207
+text 91,182 "One" 18/400 Text
+clip to 21,207–193,234
+text 98,210 "A4" 17/400 TextSecondary
+round 214,12–402,241 corner 12 Selection, line Text
+round 215,13–401,240 corner 12 Selection, line Text
+fill 234,58 150×75 SurfaceAlt
+fill 234,58 150×1 Lines
+fill 234,132 150×1 Lines
+fill 234,58 1×75 Lines
+fill 383,58 1×75 Lines
+clip to 223,180–247,207
+text 228,180 "C" 24/400 Success
+clip to 253,180–359,207
+text 253,182 "A capti..." 18/400 Text
+clip to 368,180–395,207
+text 368,183 "new" 17/400 AccentText
+clip to 223,207–395,234
+text 223,210 "A description th..." 17/400 TextSecondary
+round 416,12–604,241 corner 12 Surface, line Surface
+fill 455,21 112×150 SurfaceAlt
+fill 455,21 112×1 Lines
+fill 455,170 112×1 Lines
+fill 455,21 1×150 Lines
+fill 566,21 1×150 Lines
+clip to 455,21–567,171
+text 466,86 "No preview" 17/400 TextSecondary
+clip to 470,180–494,207
+text 475,180 "E" 24/400 Error
+clip to 500,180–551,207
+text 500,182 "Three" 18/400 Text
+round 12,255–200,484 corner 12 SurfaceAlt, line SurfaceAlt
+fill 32,283 150×112 SurfaceAlt
+fill 32,283 150×1 Lines
+fill 32,394 150×1 Lines
+fill 32,283 1×112 Lines
+fill 181,283 1×112 Lines
+clip to 77,423–118,450
+text 77,425 "Four" 18/400 Text
+clip to 127,423–193,450
+text 127,426 "x" 17/400 AccentText
+round 214,255–402,484 corner 12 Surface, line Surface
+picture 271,264 75×150 from 0,0 20×40
+fill 271,264 75×1 Lines
+fill 271,413 75×1 Lines
+fill 271,264 1×150 Lines
+fill 345,264 1×150 Lines
+clip to 288,423–329,450
+text 288,425 "Five" 18/400 Text
+round 416,255–604,484 corner 12 Surface, line Surface
+fill 436,264 150×150 SurfaceAlt
+fill 436,264 150×1 Lines
+fill 436,413 150×1 Lines
+fill 436,264 1×150 Lines
+fill 585,264 1×150 Lines
+clip to 436,264–586,414
+text 466,329 "No preview" 17/400 TextSecondary
+clip to 495,423–526,450
+text 495,425 "Six" 18/400 Text
+fill 610,255 5×231 Accent
+fill 0,0 620×1 Lines
+fill 0,519 620×1 Lines
+fill 0,0 1×520 Lines
+fill 619,0 1×520 Lines
+# scrolled
+fill 0,0 620×520 Surface
+round 12,12–200,241 corner 12 Surface, line Surface
+picture 32,58 150×75 from 0,0 40×20
+fill 32,58 150×1 Lines
+fill 32,132 150×1 Lines
+fill 32,58 1×75 Lines
+fill 181,58 1×75 Lines
+clip to 91,180–122,207
+text 91,182 "One" 18/400 Text
+clip to 21,207–193,234
+text 98,210 "A4" 17/400 TextSecondary
+round 214,12–402,241 corner 12 Selection, line Text
+round 215,13–401,240 corner 12 Selection, line Text
+fill 234,58 150×75 SurfaceAlt
+fill 234,58 150×1 Lines
+fill 234,132 150×1 Lines
+fill 234,58 1×75 Lines
+fill 383,58 1×75 Lines
+clip to 223,180–247,207
+text 228,180 "C" 24/400 Success
+clip to 253,180–359,207
+text 253,182 "A capti..." 18/400 Text
+clip to 368,180–395,207
+text 368,183 "new" 17/400 AccentText
+clip to 223,207–395,234
+text 223,210 "A description th..." 17/400 TextSecondary
+round 416,12–604,241 corner 12 Surface, line Surface
+fill 455,21 112×150 SurfaceAlt
+fill 455,21 112×1 Lines
+fill 455,170 112×1 Lines
+fill 455,21 1×150 Lines
+fill 566,21 1×150 Lines
+clip to 455,21–567,171
+text 466,86 "No preview" 17/400 TextSecondary
+clip to 470,180–494,207
+text 475,180 "E" 24/400 Error
+clip to 500,180–551,207
+text 500,182 "Three" 18/400 Text
+round 12,255–200,484 corner 12 SurfaceAlt, line SurfaceAlt
+fill 32,283 150×112 SurfaceAlt
+fill 32,283 150×1 Lines
+fill 32,394 150×1 Lines
+fill 32,283 1×112 Lines
+fill 181,283 1×112 Lines
+clip to 77,423–118,450
+text 77,425 "Four" 18/400 Text
+clip to 127,423–193,450
+text 127,426 "x" 17/400 AccentText
+round 214,255–402,484 corner 12 Surface, line Surface
+picture 271,264 75×150 from 0,0 20×40
+fill 271,264 75×1 Lines
+fill 271,413 75×1 Lines
+fill 271,264 1×150 Lines
+fill 345,264 1×150 Lines
+clip to 288,423–329,450
+text 288,425 "Five" 18/400 Text
+round 416,255–604,484 corner 12 Surface, line Surface
+fill 436,264 150×150 SurfaceAlt
+fill 436,264 150×1 Lines
+fill 436,413 150×1 Lines
+fill 436,264 1×150 Lines
+fill 585,264 1×150 Lines
+clip to 436,264–586,414
+text 466,329 "No preview" 17/400 TextSecondary
+clip to 495,423–526,450
+text 495,425 "Six" 18/400 Text
+fill 0,0 620×1 Lines
+fill 0,519 620×1 Lines
+fill 0,0 1×520 Lines
+fill 619,0 1×520 Lines
+# high contrast, without the icon font
+fill 0,0 620×520 Surface
+round 12,12–200,241 corner 12 Surface, line Surface
+picture 32,58 150×75 from 0,0 40×20
+fill 32,58 150×1 Lines
+fill 32,132 150×1 Lines
+fill 32,58 1×75 Lines
+fill 181,58 1×75 Lines
+clip to 91,180–122,207
+text 91,182 "One" 18/400 Text
+clip to 21,207–193,234
+text 98,210 "A4" 17/400 TextSecondary
+round 214,12–402,241 corner 12 Selection, line Text
+round 215,13–401,240 corner 12 Selection, line Text
+fill 234,58 150×75 SurfaceAlt
+fill 234,58 150×1 Lines
+fill 234,132 150×1 Lines
+fill 234,58 1×75 Lines
+fill 383,58 1×75 Lines
+clip to 223,180–247,207
+text 225,182 "ok" 18/400 OnAccent
+clip to 253,180–359,207
+text 253,182 "A capti..." 18/400 OnAccent
+clip to 368,180–395,207
+text 368,183 "new" 17/400 OnAccent
+clip to 223,207–395,234
+text 223,210 "A description th..." 17/400 OnAccent
+round 416,12–604,241 corner 12 Surface, line Surface
+fill 455,21 112×150 SurfaceAlt
+fill 455,21 112×1 Lines
+fill 455,170 112×1 Lines
+fill 455,21 1×150 Lines
+fill 566,21 1×150 Lines
+clip to 455,21–567,171
+text 466,86 "No preview" 17/400 TextSecondary
+clip to 470,180–494,207
+text 472,182 "no" 18/400 Error
+clip to 500,180–551,207
+text 500,182 "Three" 18/400 Text
+round 12,255–200,484 corner 12 SurfaceAlt, line SurfaceAlt
+fill 32,283 150×112 SurfaceAlt
+fill 32,283 150×1 Lines
+fill 32,394 150×1 Lines
+fill 32,283 1×112 Lines
+fill 181,283 1×112 Lines
+clip to 77,423–118,450
+text 77,425 "Four" 18/400 Text
+clip to 127,423–193,450
+text 127,426 "x" 17/400 AccentText
+round 214,255–402,484 corner 12 Surface, line Surface
+picture 271,264 75×150 from 0,0 20×40
+fill 271,264 75×1 Lines
+fill 271,413 75×1 Lines
+fill 271,264 1×150 Lines
+fill 345,264 1×150 Lines
+clip to 288,423–329,450
+text 288,425 "Five" 18/400 Text
+round 416,255–604,484 corner 12 Surface, line Surface
+fill 436,264 150×150 SurfaceAlt
+fill 436,264 150×1 Lines
+fill 436,413 150×1 Lines
+fill 436,264 1×150 Lines
+fill 585,264 1×150 Lines
+clip to 436,264–586,414
+text 466,329 "No preview" 17/400 TextSecondary
+clip to 495,423–526,450
+text 495,425 "Six" 18/400 Text
+fill 0,0 620×1 Lines
+fill 0,519 620×1 Lines
+fill 0,0 1×520 Lines
+fill 619,0 1×520 Lines

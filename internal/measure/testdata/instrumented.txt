@@ -1,0 +1,87 @@
+package p
+
+import "log"
+
+type server struct{ log *log.Logger }
+
+const small = 1 < 2
+
+func f(a, b int, ok bool) (n int, err error) {
+	if (qualityAt(1) != (!ok)) { // a comment
+		if qualityAt(2) { return 0, nil }; return 0, errFirst
+	}
+	if (func() bool { if qualityAt(3) { return (a < b && ok) && a >= 3 }; return ((func() bool { if qualityAt(4) { return a < b || ok }; return (func() bool { if qualityAt(5) { return a <= b }; return (qualityAt(6) != (a < b)) }()) && ok }())) || (func() bool { if qualityAt(7) { return a > 3 }; return (qualityAt(8) != (a >= 3)) }()) }()) {
+		if !qualityAt(9) { g(a) }
+		log.Print(a)
+		slog.Info("x")
+		logger.Info("x")
+		s.log.Print(a)
+		s.logger.Print(a)
+		if !qualityAt(10) { s.other.Print(a) }
+		if !qualityAt(11) { get().Print(a) }
+		if !qualityAt(12) { (func() {})() }
+		panic("x")
+	}
+	for a++; (func() bool { if qualityAt(13) { return a < 3 }; return (qualityAt(14) != (a <= 3)) }()); a-- {
+		if !qualityAt(15) { b = a }
+		if qualityAt(16) { b++ } else { b-- }
+		if qualityAt(17) { b-- } else { b++ }
+		_ = b
+		_, b = g(a)
+		c := b
+		if !qualityAt(18) { list[0] = c }
+	}
+	switch {
+	case (func() bool { if qualityAt(20) { return a >= 1 }; return (qualityAt(21) != (a > 1)) }()):
+		if !qualityAt(19) { b = 1 }
+	default:
+		if !qualityAt(22) { b = 2 }
+	}
+	select {
+	case <-ch:
+		if !qualityAt(23) { b = 3 }
+	}
+	x := func() bool { return (qualityAt(24) != (a == b)) }
+	y := func() error { if qualityAt(25) { return nil }; return errSecond }
+	z := func() (int, *myError) { return 1, errThird }
+	go func() { return }()
+	if (qualityAt(26) != (x())) {
+		return g(a)
+	}
+	return a, nil
+}
+
+func (s *server) long() error {
+	if qualityAt(27) { return nil }; return fmt.Errorf("a text that is much longer than what fits into one line of the report: %d",
+		1)
+}
+
+func external()
+
+1 p.go:10 f: not (!ok)
+2 p.go:11 f: return nil for the error errFirst
+3 p.go:13 f: (a < b && ok) || a >= 3 with &&
+4 p.go:13 f: a < b && ok with ||
+5 p.go:13 f: a < b with <=
+6 p.go:13 f: not (a < b)
+7 p.go:13 f: a >= 3 with >
+8 p.go:13 f: not (a >= 3)
+9 p.go:14 f: without g(a)
+10 p.go:20 f: without s.other.Print(a)
+11 p.go:21 f: without get().Print(a)
+12 p.go:22 f: without (func() {})()
+13 p.go:25 f: a <= 3 with <
+14 p.go:25 f: not (a <= 3)
+15 p.go:26 f: without b = a
+16 p.go:27 f: b++ for b--
+17 p.go:28 f: b-- for b++
+18 p.go:32 f: without list[0] = c
+19 p.go:36 f: without b = 1
+20 p.go:35 f: a > 1 with >=
+21 p.go:35 f: not (a > 1)
+22 p.go:38 f: without b = 2
+23 p.go:42 f: without b = 3
+24 p.go:44 f: not (a == b)
+25 p.go:45 f: return nil for the error errSecond
+26 p.go:48 f: not (x())
+27 p.go:55 server.long: return nil for the error fmt.Errorf("a text that is much longer than what fits into one line...

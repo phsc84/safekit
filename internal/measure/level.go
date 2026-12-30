@@ -155,6 +155,10 @@ func mutation(p *Project, r *Results) Condition {
 }
 
 func failureTests(r *Results, e *Evidence) Condition {
+	const name = "Failures with a test, for each operation that changes files"
+	if e.none() {
+		return Condition{3, name, "all", "no such operation, with a reason", Met}
+	}
 	tested, needed := 0, 0
 	for _, op := range e.Operations {
 		for _, f := range Failures {
@@ -164,7 +168,7 @@ func failureTests(r *Results, e *Evidence) Condition {
 			}
 		}
 	}
-	return Condition{3, "Failures with a test, for each operation that changes files", "all",
+	return Condition{3, name, "all",
 		fmt.Sprintf("%d of %d", tested, needed), met(needed > 0 && tested == needed)}
 }
 

@@ -3,5 +3,6 @@
   "realUseSince": "",
   "defects": [],
   "checklist": {"file": "", "passed": ""},
-  "operations": []
+  "operations": [],
+  "noOperations": "the toolkit reads, writes and deletes no file (TK-2 in SPEC-toolkit.md); the tools write only their own results"
 }

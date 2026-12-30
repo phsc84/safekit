@@ -59,6 +59,8 @@ type Evidence struct {
 	Checklist    Checklist `json:"checklist"`
 	// Operations are those that change files of the user.
 	Operations []Operation `json:"operations"`
+	// NoOperations is the reason why there are none, for a library or a tool.
+	NoOperations string `json:"noOperations,omitempty"`
 }
 
 // Review is a review of all critical packages.
@@ -142,6 +144,19 @@ func (p *Project) Check() []string {
 		bad = append(bad, "project.json names no critical packages or no targets")
 	}
 	return bad
+}
+
+// none reports whether there are no operations, for a reason.
+func (e *Evidence) none() bool {
+	return len(e.Operations) == 0 && strings.TrimSpace(e.NoOperations) != ""
+}
+
+// Check returns what is wrong with the evidence.
+func (e *Evidence) Check() []string {
+	if e.NoOperations != "" && len(e.Operations) > 0 {
+		return []string{"evidence.json gives a reason for having no operations, and names some"}
+	}
+	return nil
 }
 
 // Unexcused returns what no exception covers, and the exceptions that are no

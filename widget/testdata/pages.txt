@@ -1,0 +1,57 @@
+# first page
+fill 0,0 220×300 SurfaceAlt
+picture 12,12 196×280 from 0,0 37×53
+round 142,259–207,287 corner 12 Surface, line Lines
+clip to 142,259–208,288
+text 152,263 "1 / 3" 17/400 Text
+# part of the first page, and one that failed
+fill 0,0 220×300 SurfaceAlt
+picture 12,-5 196×148 from 0,25 37×28
+fill 12,155 196×276 Surface
+clip to 12,155–208,431
+text -28,281 "This page cannot be shown" 20/400 TextSecondary
+round 142,259–207,287 corner 12 Surface, line Lines
+clip to 142,259–208,288
+text 152,263 "1 / 3" 17/400 Text
+# larger
+fill 0,0 220×300 SurfaceAlt
+picture -2,-7 223×139 from 11,38 24×15
+fill -103,144 343×483 Surface
+clip to -103,144–240,627
+text -69,374 "This page cannot be shown" 20/400 TextSecondary
+round 142,259–207,287 corner 12 Surface, line Lines
+clip to 142,259–208,288
+text 152,263 "2 / 3" 17/400 Text
+# smaller, with the focus
+fill 0,0 220×300 SurfaceAlt
+picture 61,12 98×140 from 0,0 37×53
+fill 61,164 98×138 Surface
+clip to 61,164–159,302
+text -28,221 "This page cannot be shown" 20/400 TextSecondary
+round 142,259–207,287 corner 12 Surface, line Lines
+clip to 142,259–208,288
+text 152,263 "1 / 3" 17/400 Text
+fill 0,0 220×3 Text
+fill 0,297 220×3 Text
+fill 0,0 3×300 Text
+fill 217,0 3×300 Text
+# the end
+fill 0,0 220×300 SurfaceAlt
+fill 61,0 98×138 Surface
+clip to 61,0–159,138
+text -28,57 "This page cannot be shown" 20/400 TextSecondary
+fill 61,150 98×138 Surface
+clip to 61,150–159,288
+text 66,207 "Loading\u2026" 20/400 TextSecondary
+round 142,259–207,287 corner 12 Surface, line Lines
+clip to 142,259–208,288
+text 152,263 "3 / 3" 17/400 Text
+fill 0,0 220×3 Text
+fill 0,297 220×3 Text
+fill 0,0 3×300 Text
+fill 217,0 3×300 Text
+# one page has no number
+fill 0,0 220×100 SurfaceAlt
+fill 12,12 196×276 Surface
+clip to 12,12–208,288
+text 66,138 "Loading\u2026" 20/400 TextSecondary

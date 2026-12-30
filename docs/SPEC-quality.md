@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Living |
-| Goal | **Level 2**, decided by the user 2026-12-30. Proposed: level 3 as a condition for 1.0. |
+| Goal | **Level 3**, decided by the user 2026-12-30: the condition for 1.0. |
 | Current state | [quality/REPORT.md](quality/REPORT.md) |
 | Same text in | RestoreSafe, TidySafe, DeskSafe and MountSafe; only this table, the links to SPEC-refactoring and section 7 differ. Where section 7 says something else, it counts. |
 
@@ -130,11 +130,15 @@ safekit is a library and a set of tools, not a program with files of a user. So 
 - **Running it:** safekit uses its own tools from the source, so `go run ./cmd/quality check` instead of `go tool quality check`.
 - **Checks before a merge:** the CI job `static` runs `guard` as its last step ([SPEC-ci.md](SPEC-ci.md)). The coverage floors keep a package from getting worse; the 90 % here are the goal.
 - **Exceptions** are in `project.json`, with their reasons.
+- **Operations:** safekit changes no files of a user (TK-2 in [SPEC-toolkit.md](SPEC-toolkit.md)). `noOperations` in `evidence.json` gives the reason, and the condition counts as met.
+- **Mutants** run only on GitHub, one job per critical package ([mutation.yml](../.github/workflows/mutation.yml)). A push to the branch `mutation/run` starts them for all; one to `mutation/ci`, for example, only for `internal/ci`:
 
-The report always names level 3 as the goal, because the tool has that text built in. The goal of safekit is the one in the table at the top.
+  ```powershell
+  git push origin HEAD:mutation/run
+  gh run list --workflow mutation.yml --limit 1      # its ID and state
+  gh run download <ID> --dir sandbox\mutation
+  go run ./cmd/quality merge sandbox\mutation
+  git push origin --delete mutation/run
+  ```
 
-Open for level 3 and 4:
-
-- **Operations:** safekit changes no files of a user (TK-2 in [SPEC-toolkit.md](SPEC-toolkit.md)). The tool can't express that yet and counts the condition as not met. `evidence.json` is to accept "none", with a reason.
-- **Mutants** have no workflow here yet. They will run only on GitHub, as in the programs.
 - **Real use** is that of the programs: the 90 days start when a program with this version of safekit is in daily use. A serious defect of safekit goes into `evidence.json` here, whichever program it was found in.
