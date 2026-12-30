@@ -7,6 +7,7 @@ package licences
 import (
 	"bytes"
 	"cmp"
+	"encoding/binary"
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"errors"
@@ -19,6 +20,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 const (
@@ -257,16 +260,47 @@ func texts(mods []module) ([]byte, error) {
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", m.Path, err)
 			}
-			found = found || i < own && isWhole(file, t)
+			text, ok := plain(t)
+			if ok {
+				found = found || i < own && isWhole(file, text)
+			} else {
+				text = "(This file is no text. It is in the source of the module.)"
+			}
 			title := strings.TrimSpace(m.Path+" "+m.Version) + ": " + filepath.ToSlash(file)
 			fmt.Fprintf(&b, "%s\n%s\n\n%s\n\n\n", title, strings.Repeat("=", len(title)),
-				strings.TrimSpace(strings.ReplaceAll(string(t), "\r\n", "\n")))
+				strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n")))
 		}
 		if !found {
 			return nil, fmt.Errorf("%s has no licence file", m.Path)
 		}
 	}
 	return b.Bytes(), nil
+}
+
+// plain returns the text of a file as UTF-8, also of one in Latin-1, or in UTF-16
+// with a byte order mark, as some Windows programs write; ok is false if it is no text.
+func plain(data []byte) (text string, ok bool) {
+	var order binary.ByteOrder
+	switch {
+	case bytes.HasPrefix(data, []byte{0xFF, 0xFE}):
+		order = binary.LittleEndian
+	case bytes.HasPrefix(data, []byte{0xFE, 0xFF}):
+		order = binary.BigEndian
+	default:
+		if !utf8.Valid(data) { // Latin-1, the older encoding of most licences
+			var b strings.Builder
+			for _, c := range data {
+				b.WriteRune(rune(c))
+			}
+			return b.String(), !bytes.Contains(data, []byte{0})
+		}
+		return strings.TrimPrefix(string(data), "\ufeff"), !bytes.Contains(data, []byte{0})
+	}
+	var u []uint16
+	for i := 2; i+1 < len(data); i += 2 {
+		u = append(u, order.Uint16(data[i:]))
+	}
+	return string(utf16.Decode(u)), true
 }
 
 // below lists the folders below that of the module that lead to what is built
@@ -332,9 +366,9 @@ func isLicence(name string) bool {
 
 // isWhole says whether a file is a licence text: more than a notice, and no file
 // about licences. The others are written all the same, as they may add to it.
-func isWhole(file string, text []byte) bool {
+func isWhole(file, text string) bool {
 	folder, name := filepath.Split(file)
-	return len(bytes.TrimSpace(text)) > 0 && isText(name) && (folder != "" || licenceName.MatchString(name))
+	return strings.TrimSpace(text) != "" && isText(name) && (folder != "" || licenceName.MatchString(name))
 }
 
 func isText(name string) bool {

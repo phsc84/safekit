@@ -46,6 +46,8 @@ const (
 	DT_BOTTOM       = 0x0008
 	DT_SINGLELINE   = 0x0020
 	DT_WORDBREAK    = 0x0010
+	DT_EDITCONTROL  = 0x2000 // with DT_WORDBREAK, a word that is longer than the line goes on in the next one
+	DT_EXPANDTABS   = 0x0040
 	DT_NOPREFIX     = 0x0800
 	DT_CALCRECT     = 0x0400
 	DT_END_ELLIPSIS = 0x8000
@@ -171,8 +173,12 @@ func RoundRect(hdc uintptr, r Rect, diameter int32) {
 }
 
 // DrawText draws text in r with DT_ flags; with DT_CALCRECT it measures
-// instead and returns the rectangle the text needs.
+// instead and returns the rectangle the text needs. With DT_SINGLELINE it
+// draws the text as OneLine gives it.
 func DrawText(hdc uintptr, text string, r Rect, flags uint32) Rect {
+	if flags&DT_SINGLELINE != 0 {
+		text = OneLine(text)
+	}
 	s := utf16Of(text)
 	if len(s) <= 1 {
 		return Rect{Left: r.Left, Top: r.Top, Right: r.Left, Bottom: r.Top}
@@ -197,6 +203,7 @@ const (
 	WM_NCDESTROY   = 0x0082
 	SS_RIGHT       = 0x0002
 	SS_ENDELLIPSIS = 0x4000
+	SS_EDITCONTROL = 0x2000 // as DT_EDITCONTROL
 	SS_NOTIFY      = 0x0100
 )
 

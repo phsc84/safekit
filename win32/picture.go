@@ -124,7 +124,8 @@ func ListBoxText(h HWND, i int) string {
 	return windows.UTF16ToString(buf)
 }
 
-// ListBoxSet replaces the entries of a list box.
+// ListBoxSet replaces the entries of a list box. They are not changed, as ListBoxText gives them back: for a line
+// end or a tab in them, nothing is shown.
 func ListBoxSet(h HWND, entries []string) {
 	SendMessage(h, WM_SETREDRAW, 0, 0)
 	SendMessage(h, LB_RESETCONTENT, 0, 0)

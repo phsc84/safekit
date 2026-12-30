@@ -42,7 +42,7 @@ const (
 )
 
 // MenuItem is an entry of a context menu; Text "" is a separator. In Text, & marks the access key and a tab moves
-// what follows to the right: the program escapes what it did not write itself (&&).
+// what follows to the right: the program escapes what it did not write itself (&&, OneLine).
 type MenuItem struct {
 	ID       uint16
 	Text     string
@@ -103,11 +103,11 @@ func SetSizeNSCursor() {
 	procSetCursor.Call(c)
 }
 
-// ComboSet replaces the entries of a drop-down list and selects index.
+// ComboSet replaces the entries of a drop-down list, shown as OneLine gives them, and selects index.
 func ComboSet(cb HWND, entries []string, index int) {
 	SendMessage(cb, CB_RESETCONTENT, 0, 0)
 	for _, e := range entries {
-		SendMessage(cb, CB_ADDSTRING, 0, uintptr(unsafe.Pointer(UTF16(e))))
+		SendMessage(cb, CB_ADDSTRING, 0, uintptr(unsafe.Pointer(UTF16(OneLine(e)))))
 	}
 	SendMessage(cb, CB_SETCURSEL, uintptr(index), 0)
 }

@@ -35,7 +35,7 @@ func (d *NMLVDispInfo) Cell() (row, col int, ok bool) {
 
 // SetText writes text into the list's buffer, cut off as with ListInsertItem.
 func (d *NMLVDispInfo) SetText(text string) {
-	copy(unsafe.Slice(d.Item.Text, d.Item.TextMax), cutText(utf16Of(text), min(int(d.Item.TextMax), cellRoom)))
+	copy(unsafe.Slice(d.Item.Text, d.Item.TextMax), cutText(utf16Of(OneLine(text)), min(int(d.Item.TextMax), cellRoom)))
 }
 
 // ListSetCount tells a list with LVS_OWNERDATA how many rows there are.

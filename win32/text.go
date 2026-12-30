@@ -26,7 +26,46 @@ func utf16Of(s string) []uint16 {
 const longestTitle = 1 << 16
 
 // SetText sets the text of a window or control. If it is too long for one that is no edit field, it ends with "…".
-func SetText(hwnd HWND, text string) { setText(hwnd, utf16Of(text)) }
+// In a multi-line edit field every line end becomes \r\n, and in a label or button of one line ↵ (see OneLine), also
+// in what Text returns then.
+func SetText(hwnd HWND, text string) {
+	if strings.ContainsAny(text, "\r\n\t") {
+		given := text
+		if text = shownIn(Class(hwnd), Style(hwnd), text); text != given && text == Text(hwnd) {
+			return // a program that compares with Text sets it again and again: the selection stays
+		}
+	}
+	setText(hwnd, utf16Of(text))
+}
+
+// shownIn is the text for a control of a class and style that shows nothing for some line ends or a tab: two words
+// or lines would read as one. A multi-line edit field knows \r\n only, a button and a label with "…" no line end.
+func shownIn(class string, style uint32, text string) string {
+	switch strings.ToUpper(class) {
+	case "EDIT":
+		if style&ES_MULTILINE != 0 {
+			return anyLineEnd.Replace(text)
+		}
+	case "STATIC":
+		if style&(SS_ENDELLIPSIS|SS_PATHELLIPSIS) != 0 {
+			return OneLine(text)
+		}
+	case "BUTTON":
+		if style&BS_MULTILINE == 0 {
+			return OneLine(text)
+		}
+	}
+	return text
+}
+
+var (
+	anyLineEnd = strings.NewReplacer("\r\n", "\r\n", "\r", "\r\n", "\n", "\r\n")
+	noLineEnd  = strings.NewReplacer("\r\n", "↵", "\r", "↵", "\n", "↵", "\t", " ")
+)
+
+// OneLine is a text as a place with a single line shows it: ↵ for a line end, and a space for a tab. Windows would
+// show nothing for them.
+func OneLine(text string) string { return noLineEnd.Replace(text) }
 
 func setText(hwnd HWND, u []uint16) {
 	procSetWindowTextW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&u[0])))

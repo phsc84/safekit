@@ -66,6 +66,35 @@ func TestTexts(t *testing.T) {
 	}
 }
 
+// The texts are UTF-8, whatever a file has; one that is no text is named, but is no licence.
+func TestTextsInOtherEncodings(t *testing.T) {
+	dir := t.TempDir()
+	mod := func(name string, files map[string]string) module {
+		for file, text := range files {
+			put(t, filepath.Join(dir, name, file), text)
+		}
+		return module{Path: name, Version: "v1", Dir: filepath.Join(dir, name)}
+	}
+	b, err := texts([]module{
+		mod("a", map[string]string{"LICENSE": "\xFF\xFEL\x00\xE4\x00\r\x00\n\x00!\x00"}),
+		mod("b", map[string]string{"LICENSE": "\xFE\xFF\x00B\xD8\x3D\xDE\x00\x00."}),
+		mod("c", map[string]string{"LICENSE": "\ufeffmarked", "LICENSE.pdf": "%PDF\x00", "NOTICE": "\xA9 M\xFCller"}),
+	})
+	for _, want := range []string{"\n\nLä\n!\n", "\n\nB😀.\n", "\n\nmarked\n", "\n\n© Müller\n", "c v1: LICENSE.pdf\n=================\n\n(This file is no text."} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("%q is missing in\n%q", want, b)
+		}
+	}
+	if err != nil || strings.Contains(string(b), "\x00") {
+		t.Errorf("%q, %v", b, err)
+	}
+	for name, text := range map[string]string{"d": "%PDF\x00", "e": "\xFF\xFE \x00"} {
+		if _, err := texts([]module{mod(name, map[string]string{"LICENSE": text})}); err == nil || !strings.Contains(err.Error(), "has no licence file") {
+			t.Errorf("%q: %v", text, err)
+		}
+	}
+}
+
 func TestCompare(t *testing.T) {
 	mods := []module{{Path: "example.com/a"}, {Path: "example.com/b"}}
 	const head = "Text about and/or, see\nhttps://example.com/x for more, or\nlicenses/Go-modules.txt of a release\n  example.com/indented MIT\n"

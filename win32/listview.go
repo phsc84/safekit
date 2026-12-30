@@ -232,7 +232,7 @@ const LVGF_TASK = 0x00000200
 // ListInsertGroup adds a collapsible group with header text and, unless
 // task is "", a task link that sends LVN_LINKCLICK.
 func ListInsertGroup(lv HWND, id int32, header, task string, collapsed bool) {
-	g := lvGroup{Mask: LVGF_HEADER | LVGF_GROUPID | LVGF_STATE, Header: UTF16(header), GroupID: id,
+	g := lvGroup{Mask: LVGF_HEADER | LVGF_GROUPID | LVGF_STATE, Header: UTF16(OneLine(header)), GroupID: id,
 		StateMask: LVGS_COLLAPSIBLE | LVGS_COLLAPSED, State: LVGS_COLLAPSIBLE}
 	if collapsed {
 		g.State |= LVGS_COLLAPSED
@@ -258,11 +258,11 @@ func ListGroupCollapsed(lv HWND, id int32) bool {
 const cellRoom = 260
 
 // cell is the text of a cell.
-func cell(text string) *uint16 { return &cutText(utf16Of(text), cellRoom)[0] }
+func cell(text string) *uint16 { return &cutText(utf16Of(OneLine(text)), cellRoom)[0] }
 
 // ListInsertItem adds an item with the text of column 0 to group and
 // returns its index; param identifies it. A list shows 259 characters of a
-// text at most: a longer one ends with "…".
+// text at most: a longer one ends with "…". See OneLine for line ends in it.
 func ListInsertItem(lv HWND, text string, group int32, param uintptr) int {
 	it := lvItem{Mask: LVIF_TEXT | LVIF_PARAM | LVIF_GROUPID, Item: 1 << 30, Text: cell(text), Param: param, GroupID: group}
 	return int(int32(SendMessage(lv, LVM_INSERTITEMW, 0, uintptr(unsafe.Pointer(&it)))))

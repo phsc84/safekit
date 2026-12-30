@@ -282,10 +282,11 @@ func (p *Panel) Show(shown bool) {
 	win32.Enable(p.hwnd, shown)
 }
 
-// Paragraph creates a text control that wraps its text at word breaks;
-// MeasureWrapped tells the height it needs.
+// Paragraph creates a text control that wraps its text at word breaks, and in
+// a word that is longer than a line, such as a path. MeasureWrapped tells the
+// height it needs; a last line that has no room is not shown.
 func (p *Panel) Paragraph(text string, style TextStyle, color Color) win32.HWND {
-	return p.add(child{style: style, color: color, styled: true}, "STATIC", text, win32.SS_NOPREFIX, 0)
+	return p.add(child{style: style, color: color, styled: true}, "STATIC", text, win32.SS_NOPREFIX|win32.SS_EDITCONTROL, 0)
 }
 
 // PathLabel creates a one-line text control that shortens a path in its

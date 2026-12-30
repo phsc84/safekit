@@ -76,6 +76,71 @@ func TestWindowWithALongText(t *testing.T) {
 	}
 }
 
+// Most controls show nothing for some line ends: "one\ntwo" would read "onetwo".
+func TestLineEndsAreShown(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	const text, lines, one = "a\nb\r\nc\rd\n\ne\tf", "a\r\nb\r\nc\r\nd\r\n\r\ne\tf", "a↵b↵c↵d↵↵e f"
+	for _, c := range []struct {
+		class string
+		style uint32
+		want  string
+		count uintptr
+	}{
+		{"EDIT", ES_MULTILINE | ES_READONLY, lines, 6}, {"Edit", 0, text, 1},
+		{"STATIC", SS_NOPREFIX, text, 0}, {"STATIC", SS_NOPREFIX | SS_ENDELLIPSIS, one, 0}, {"STATIC", SS_PATHELLIPSIS, one, 0},
+		{"BUTTON", BS_AUTOCHECKBOX, one, 0}, {"BUTTON", BS_AUTOCHECKBOX | BS_MULTILINE, text, 0},
+	} {
+		h, err := CreateWindow(0, c.class, text, c.style, 0, 0, 100, 100, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		created := Text(h)
+		SetText(h, "")
+		SetText(h, text)
+		if got := Text(h); created != c.want || got != c.want {
+			t.Errorf("%s, style %x: %q created, %q set, want %q", c.class, c.style, created, got, c.want)
+		}
+		if n := SendMessage(h, 0x00BA, 0, 0); c.count != 0 && n != c.count { // EM_GETLINECOUNT
+			t.Errorf("%s, style %x: %d lines, want %d", c.class, c.style, n, c.count)
+		}
+		DestroyWindow(h)
+	}
+}
+
+// The program sets a text again when it differs from Text: that keeps what the user has selected.
+func TestTheSameTextKeepsTheSelection(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	h, err := CreateWindow(0, "EDIT", "one\ntwo", ES_MULTILINE|ES_READONLY, 0, 0, 100, 100, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer DestroyWindow(h)
+	SetSelection(h, 1, 3)
+	SetText(h, "one\ntwo")
+	if from, to := Selection(h); from != 1 || to != 3 {
+		t.Errorf("the selection is %d to %d", from, to)
+	}
+	if SetText(h, "one\nthree"); Text(h) != "one\r\nthree" {
+		t.Errorf("another text: %q", Text(h))
+	}
+}
+
+// A text drawn or measured in one line has its line ends, too.
+func TestDrawTextInOneLine(t *testing.T) {
+	hdc := GetDC(0)
+	defer ReleaseDC(0, hdc)
+	width := func(text string) int32 {
+		return DrawText(hdc, text, Rect{}, DT_CALCRECT|DT_SINGLELINE|DT_NOPREFIX).Width()
+	}
+	for text, same := range map[string]string{"one\ntwo": "one↵two", "one\r\ntwo": "one↵two", "one\ttwo": "one two"} {
+		if got, want := width(text), width(same); got != want || got <= width("onetwo") {
+			t.Errorf("%q is %d pixels wide, want %d", text, got, want)
+		}
+	}
+}
+
 func TestSelectionInALongText(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -110,7 +175,7 @@ func TestLongTextOfAListIsMarked(t *testing.T) {
 		return windows.UTF16ToString(buf)
 	}
 	a := func(n int) string { return strings.Repeat("a", n) }
-	for long, want := range map[string]string{a(259): a(259), a(260): a(258) + "…", a(257) + "😀b": a(257) + "…", a(256) + "😀bb": a(256) + "😀…"} {
+	for long, want := range map[string]string{a(259): a(259), a(260): a(258) + "…", a(257) + "😀b": a(257) + "…", a(256) + "😀bb": a(256) + "😀…", "one\r\ntwo\tthree": "one↵two three"} {
 		i := ListAddItem(lv, long, 0)
 		ListSetText(lv, i, 1, long)
 		buf := make([]uint16, 1000)

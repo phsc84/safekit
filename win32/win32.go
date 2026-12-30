@@ -271,9 +271,9 @@ func RegisterClass(wc *WndClassEx) error {
 	return nil
 }
 
-// CreateWindow creates a window or control. Its text is cut off as with SetText.
+// CreateWindow creates a window or control. Its text is treated as by SetText.
 func CreateWindow(exStyle uint32, class, title string, style uint32, x, y, w, h int32, parent HWND, id uintptr) (HWND, error) {
-	text, first := utf16Of(title), []uint16{0}
+	text, first := utf16Of(shownIn(class, style, title)), []uint16{0}
 	if len(text) <= longestTitle {
 		first = text
 	}
