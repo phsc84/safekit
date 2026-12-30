@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Project is docs/quality/project.json: what differs between the projects.
@@ -71,6 +73,20 @@ type Review struct {
 	Items   string `json:"items"`
 }
 
+// UnmarshalJSON makes Serious -1 if it is missing: Check refuses that, as 0 would
+// be a review that found nothing.
+func (r *Review) UnmarshalJSON(data []byte) error {
+	type plain Review
+	v := plain{Serious: -1}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		return err
+	}
+	*r = Review(v)
+	return nil
+}
+
 // Defect is a serious defect found in use.
 type Defect struct {
 	Date string `json:"date"`
@@ -127,6 +143,8 @@ func Under(path string, dirs []string) bool {
 	})
 }
 
+var target = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9]+$`)
+
 // Check returns what is wrong with the project's own data.
 func (p *Project) Check() []string {
 	var bad []string
@@ -138,6 +156,11 @@ func (p *Project) Check() []string {
 	for test, reason := range p.Sandbox.Skip {
 		if strings.TrimSpace(reason) == "" {
 			bad = append(bad, "test skipped in the sandbox without a reason: "+test)
+		}
+	}
+	for _, t := range p.Targets { // go would take what is missing from this PC
+		if !target.MatchString(t) {
+			bad = append(bad, fmt.Sprintf("target %q is no system such as windows/amd64", t))
 		}
 	}
 	if len(p.Critical) == 0 || len(p.Targets) == 0 {
@@ -153,10 +176,41 @@ func (e *Evidence) none() bool {
 
 // Check returns what is wrong with the evidence.
 func (e *Evidence) Check() []string {
+	var bad []string
 	if e.NoOperations != "" && len(e.Operations) > 0 {
-		return []string{"evidence.json gives a reason for having no operations, and names some"}
+		bad = append(bad, "evidence.json gives a reason for having no operations, and names some")
 	}
-	return nil
+	date := func(what, s string) {
+		if _, err := time.Parse(time.DateOnly, s); err != nil {
+			bad = append(bad, fmt.Sprintf("evidence.json: %s: %q is no date such as 2026-12-31", what, s))
+		}
+	}
+	for i, r := range e.Reviews {
+		date("review "+r.What, r.Date)
+		if r.Serious < 0 {
+			bad = append(bad, "evidence.json: the review of "+r.Date+" does not say how many serious defects it found")
+		}
+		if i > 0 && r.Date < e.Reviews[i-1].Date { // the last one counts
+			bad = append(bad, "evidence.json: the review of "+r.Date+" stands behind a newer one")
+		}
+	}
+	for _, d := range e.Defects {
+		date("defect "+d.What, d.Date)
+	}
+	if e.RealUseSince != "" {
+		date("realUseSince", e.RealUseSince)
+	}
+	if e.Checklist.Passed != "" {
+		date("checklist", e.Checklist.Passed)
+	}
+	for _, op := range e.Operations {
+		for _, f := range Failures {
+			if reason, ok := strings.CutPrefix(op.Tests[f], "n/a:"); ok && strings.TrimSpace(reason) == "" {
+				bad = append(bad, fmt.Sprintf("evidence.json: %s, %s: n/a without a reason", op.Name, f))
+			}
+		}
+	}
+	return bad
 }
 
 // Unexcused returns what no exception covers, and the exceptions that are no

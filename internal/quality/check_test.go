@@ -151,9 +151,13 @@ func TestCoverageProfileThatCannotBeRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.results.Checks = map[string][]string{}
-	// The last two are from another state of the code: with other blocks, and with a file that is gone.
-	testproject.Write(t, ".", map[string]string{"old": "mode: set\nex.org/m/a/a.go:9.1,9.9 1 1\n", "older": "mode: set\nex.org/m/a/away.go:1.1,2.2 1 1\n"})
-	for file, want := range map[string]string{"gone": "gone", "go.mod": "go.mod", "old": "a/a.go has other blocks", "older": "away.go"} {
+	// The last three are from another state of the code: with other blocks, and with a file that is gone.
+	testproject.Write(t, ".", map[string]string{"old": "mode: set\nex.org/m/a/a.go:9.1,9.9 1 1\n", "older": "mode: set\nex.org/m/a/away.go:1.1,2.2 1 1\n",
+		"a/x_plan9.go": "package a\n\nfunc C() int { return 3 }\n", "changed": "mode: set\nex.org/m/a/x_plan9.go:3.16,3.30 1 1\n", "current": "mode: set\nex.org/m/a/x_plan9.go:3.16,3.26 1 1\n"})
+	if err := r.coverage(map[string]string{"plan9": "current"}); err != nil {
+		t.Errorf("a file for another system: %v", err)
+	}
+	for file, want := range map[string]string{"gone": "gone", "go.mod": "go.mod", "old": "a/a.go has other blocks", "older": "away.go", "changed": "x_plan9.go"} {
 		if err := r.coverage(map[string]string{"gui": file}); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", file, err)
 		}

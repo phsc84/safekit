@@ -1,5 +1,5 @@
 {
-  "commit": "2cc61c2",
+  "commit": "fe8386b",
   "date": "2026-12-30",
   "checks": {
     "deadcode": [],
@@ -11,7 +11,7 @@
   },
   "size": {
     "files": 100,
-    "functions": 736,
+    "functions": 756,
     "over": [
       {
         "name": "widget/tiles.go TileView.message",
@@ -26,7 +26,7 @@
       {
         "name": "widget/tiles_paint.go TileView.paintTile",
         "measure": "complexity",
-        "value": 27
+        "value": 26
       }
     ]
   },
@@ -60,20 +60,20 @@
       "reached": 351
     },
     "internal/licences": {
-      "statements": 114,
-      "reached": 108
+      "statements": 115,
+      "reached": 109
     },
     "internal/measure": {
-      "statements": 445,
-      "reached": 438
+      "statements": 575,
+      "reached": 557
     },
     "internal/quality": {
-      "statements": 547,
-      "reached": 503
+      "statements": 578,
+      "reached": 532
     },
     "internal/secret": {
-      "statements": 135,
-      "reached": 130
+      "statements": 146,
+      "reached": 138
     },
     "internal/testproject": {
       "statements": 43,
@@ -84,18 +84,18 @@
       "reached": 202
     },
     "widget": {
-      "statements": 2168,
-      "reached": 2119
+      "statements": 2220,
+      "reached": 2172
     },
     "win32": {
-      "statements": 921,
-      "reached": 66
+      "statements": 914,
+      "reached": 82
     }
   },
   "profiles": null,
   "mutation": {
     "internal/check": {
-      "source": "f4c637d86ef973ce",
+      "source": "21d7e44bd4901e1d",
       "total": 124,
       "tried": 124,
       "killed": 104,
@@ -112,8 +112,8 @@
         "events.go:82 ReadTest: without sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)",
         "events.go:99 ReadTest: return nil for the error err (no test gets there)",
         "floors.go:25 ParseFloors: n-- for n++",
-        "floors.go:35 ParseFloors: v < 0 with <=",
-        "floors.go:35 ParseFloors: v > 100 with >=",
+        "floors.go:35 ParseFloors: v <= 100 with <",
+        "floors.go:35 ParseFloors: v >= 0 with >",
         "floors.go:44 ParseFloors: return nil for the error err (no test gets there)",
         "floors.go:81 CheckFloors: results[i].Package < results[j].Package with <=",
         "fuzz.go:37 FuzzTargets: return nil for the error sc.Err()",
@@ -123,31 +123,31 @@
       ]
     },
     "internal/ci": {
-      "source": "96e81b0f87cd4220",
+      "source": "4404efc3de99d86c",
       "total": 225,
       "tried": 150,
       "killed": 137,
       "survived": [
-        "ci.go:38 Main: without fmt.Fprintln(os.Stderr, err)",
-        "jobs.go:163 runner.fuzz: without fmt.Println(\"no fuzz target found; the listing broke:\", err)",
+        "ci.go:45 Main: without fmt.Println()",
         "jobs.go:164 runner.fuzz: without r.fail(\"fuzz: list\", \"no fuzz target found\")",
         "jobs.go:177 runner.fuzz: without r.setup(err) (no test gets there)",
-        "jobs.go:192 runner.fuzz: without r.started(err)",
         "jobs.go:232 runner.ownSteps: s.Desktop && !r.hosted with ||",
         "jobs.go:233 runner.ownSteps: without fmt.Printf(\"\\nThe step %q takes over mouse and keyboard. Starting i... (no test gets there)",
+        "jobs.go:234 runner.ownSteps: without time.Sleep(5 * time.Second) (no test gets there)",
         "jobs.go:77 runner.goTest: without r.started(err) (no test gets there)",
         "jobs.go:83 runner.goTest: without io.Copy(io.Discard, pipe)",
         "jobs.go:86 runner.goTest: without r.started(waitErr)",
-        "jobs.go:93 runner.goTest: waitErr == nil && len(run.Failures) == 0 with ||",
+        "runner.go:106 runner.job: without res.Duration = time.Since(start)",
+        "runner.go:45 newRunner: return nil for the error fmt.Errorf(\"go env GOMOD: %w\", err) (no test gets there)",
         "runner.go:48 newRunner: modfile == \"\" || modfile == os.DevNull with &&",
         "runner.go:88 runner.job: without r.setup(err) (no test gets there)"
       ]
     },
     "internal/licences": {
-      "source": "199191dbfda16970",
-      "total": 81,
-      "tried": 81,
-      "killed": 70,
+      "source": "4bee0453702c9c3e",
+      "total": 85,
+      "tried": 85,
+      "killed": 74,
       "survived": [
         "licences.go:103 load: without d.DisallowUnknownFields()",
         "licences.go:111 load: !ok || goos == \"\" with &&",
@@ -163,62 +163,73 @@
       ]
     },
     "internal/measure": {
-      "source": "6d622865b385896e",
-      "total": 341,
+      "source": "41da90568767a4a2",
+      "total": 427,
       "tried": 150,
-      "killed": 147,
+      "killed": 145,
       "survived": [
-        "mutate.go:370 short: without s = strings.Join(strings.Fields(s), \" \")",
-        "size.go:103 funcName: without t = x.X (no test gets there)",
-        "size.go:77 complexity: not (x.Comm != nil)"
+        "cover.go:113 Profile.Same: not (len(blocks) == len(now)) (no test gets there)",
+        "mutate.go:289 Instrumenter.DropAt: best < 0 with <=",
+        "mutate.go:317 Sample: seen[k]-- for seen[k]++",
+        "mutate.go:375 short: len(r) > 70 with >=",
+        "size.go:149 funcName: without t = x.X (no test gets there)"
       ]
     },
     "internal/quality": {
-      "source": "de28a4e8f84723fe",
-      "total": 363,
+      "source": "fecb36ed49b3d0dd",
+      "total": 395,
       "tried": 150,
-      "killed": 125,
+      "killed": 120,
       "survived": [
-        "check.go:135 sourceHash: return nil for the error err (no test gets there)",
         "check.go:144 sourceHash: return nil for the error err (no test gets there)",
-        "check.go:146 sourceHash: without fmt.Fprintf(h, \"%s\\n%s\\n\", filepath.Base(f), strings.ReplaceAll(str...",
-        "check.go:276 Tool: return nil for the error err (no test gets there)",
-        "check.go:285 Tool: without exe, err = exec.LookPath(filepath.Join(dir, name)) (no test gets there)",
-        "check.go:299 repo.coverage: without cmd.Dir, cmd.Env = r.root, append(os.Environ(), \"CGO_ENABLED=0\")",
-        "check.go:334 repo.coverage: without r.results.Coverage = all.Packages(r.module)",
-        "check.go:35 checkAll: return nil for the error err",
-        "check.go:70 repo.commit: return nil for the error err (no test gets there)",
+        "check.go:156 sourceHash: return nil for the error err (no test gets there)",
+        "check.go:166 sourceHash: return nil for the error err (no test gets there)",
+        "check.go:194 repo.tests: return nil for the error err (no test gets there)",
+        "check.go:299 Tool: return nil for the error err (no test gets there)",
+        "check.go:308 Tool: without exe, err = exec.LookPath(filepath.Join(dir, name)) (no test gets there)",
+        "check.go:322 repo.coverage: without cmd.Dir, cmd.Env = r.root, append(os.Environ(), \"CGO_ENABLED=0\")",
+        "check.go:358 repo.coverage: without own = all.Files(r.module)",
+        "check.go:36 checkAll: return nil for the error err",
+        "check.go:370 repo.coverage: without r.results.Coverage = all.Packages(r.module)",
+        "check.go:52 repo.measure: return nil for the error err (no test gets there)",
+        "check.go:59 repo.measure: return nil for the error err (no test gets there)",
+        "check.go:75 repo.commit: return nil for the error err (no test gets there)",
+        "check.go:97 repo.goFiles: return nil for the error err (no test gets there)",
         "mutants.go:100 repo.build: return nil for the error err (no test gets there)",
-        "mutants.go:122 repo.build: return nil for the error err (no test gets there)",
+        "mutants.go:125 repo.build: return nil for the error err (no test gets there)",
         "mutants.go:128 repo.build: return nil for the error err (no test gets there)",
-        "mutants.go:154 repo.build: return nil for the error err (no test gets there)",
+        "mutants.go:132 repo.build: return nil for the error err (no test gets there)",
+        "mutants.go:175 run: return nil for the error err (no test gets there)",
         "mutants.go:185 run: not (src)",
+        "mutants.go:188 run: return nil for the error err (no test gets there)",
         "mutants.go:190 run: without root = filepath.Dir(strings.TrimSpace(mod))",
-        "mutants.go:209 run: return nil for the error err (no test gets there)",
-        "mutants.go:233 sandboxed: without os.Remove(f.Name()) (no test gets there)",
+        "mutants.go:208 run: not (err != nil)",
+        "mutants.go:231 sandboxed: not (err == nil) (no test gets there)",
+        "mutants.go:232 sandboxed: without f.Close() (no test gets there)",
         "mutants.go:236 sandboxed: not (!errors.Is(err, os.ErrPermission)) (no test gets there)",
-        "mutants.go:270 trial.all: without limit += 3 * test.took",
-        "mutants.go:319 trial.unchanged: return nil for the error err (no test gets there)",
-        "mutants.go:332 trial.unchanged: without errs[i] = err (no test gets there)",
-        "mutants.go:376 trial.once: return nil for the error err (no test gets there)",
+        "mutants.go:338 trial.unchanged: without errs[i] = err (no test gets there)",
         "mutants.go:79 prepare: return nil for the error err (no test gets there)",
         "mutants.go:93 repo.build: return nil for the error err (no test gets there)",
         "quality.go:116 update: without fmt.Printf(\"%-4s %d %-62s %s (target: %s)\\n\", state, c.Level, c.Nam..."
       ]
     },
     "internal/secret": {
-      "source": "eedf4466e1630c92",
-      "total": 95,
-      "tried": 95,
-      "killed": 81,
+      "source": "4ada435c188b79ad",
+      "total": 106,
+      "tried": 106,
+      "killed": 88,
       "survived": [
-        "clipboard_windows.go:126 markSecret: return nil for the error err (no test gets there)",
-        "clipboard_windows.go:133 markSecret: return nil for the error err (no test gets there)",
-        "clipboard_windows.go:143 setClipboardData: return nil for the error lastErr(\"GlobalAlloc\", err) (no test gets there)",
-        "clipboard_windows.go:147 setClipboardData: without procGlobalFree.Call(h) (no test gets there)",
-        "clipboard_windows.go:148 setClipboardData: return nil for the error errors.New(\"GlobalLock failed\") (no test gets there)",
-        "clipboard_windows.go:151 setClipboardData: without procGlobalUnlock.Call(h)",
-        "clipboard_windows.go:153 setClipboardData: without procGlobalFree.Call(h)",
+        "clipboard_windows.go:103 ClearCopy: return nil for the error lastErr(\"EmptyClipboard\", err) (no test gets there)",
+        "clipboard_windows.go:124 open: return nil for the error lastErr(\"OpenClipboard\", err)",
+        "clipboard_windows.go:141 copyUTF16: return nil for the error lastErr(\"EmptyClipboard\", err) (no test gets there)",
+        "clipboard_windows.go:162 markSecret: return nil for the error err (no test gets there)",
+        "clipboard_windows.go:169 markSecret: return nil for the error err (no test gets there)",
+        "clipboard_windows.go:179 setClipboardData: return nil for the error lastErr(\"GlobalAlloc\", err) (no test gets there)",
+        "clipboard_windows.go:183 setClipboardData: without procGlobalFree.Call(h) (no test gets there)",
+        "clipboard_windows.go:184 setClipboardData: return nil for the error errors.New(\"GlobalLock failed\") (no test gets there)",
+        "clipboard_windows.go:187 setClipboardData: without procGlobalUnlock.Call(h)",
+        "clipboard_windows.go:189 setClipboardData: without procGlobalFree.Call(h)",
+        "clipboard_windows.go:92 ClearCopy: seq == 0 || Sequence() != seq with &&",
         "text_windows.go:109 nonASCII: without runtime.KeepAlive(buf)",
         "text_windows.go:124 Overwrite: without procSendMessageW.Call(uintptr(hwnd), emEmptyUndoBuffer, 0, 0)",
         "text_windows.go:125 Overwrite: without runtime.KeepAlive(filler)",
@@ -229,52 +240,45 @@
       ]
     },
     "widget": {
-      "source": "a1ad18063f989c7e",
-      "total": 1821,
+      "source": "545bd38efef8f759",
+      "total": 1872,
       "tried": 150,
-      "killed": 120,
+      "killed": 127,
       "survived": [
-        "bitmap.go:101 Fit: h <= 0 with <",
-        "bitmap.go:105 Fit: fh > r.Height() with >=",
-        "editorfind.go:112 TextEditor.placeFind: width >= s.Px(editorAboveMin) with >",
+        "bitmap.go:64 Bitmap.Draw: b.turned[q] == 0 && b.img != nil with ||",
+        "button.go:124 paintButton: without win32.SelectFont(hdc, old)",
+        "button.go:44 StyleButton: without win32.RedrawNow(h)",
+        "editorfind.go:63 TextEditor.Search: without e.view.read()",
         "editorfind.go:70 TextEditor.Search: without e.showCount()",
-        "editorfind.go:95 TextEditor.showCount: not (win32.Focus() == h)",
-        "editorview.go:127 editorView.color: not (seen.from >= v.colored.from)",
-        "editorview.go:235 editorView.paintMarks: without fill(hdc, win32.Rect{Left: r.Left, Top: top, Right: r.Right, Bottom...",
-        "editorview.go:89 editorView.changed: without win32.Invalidate(v.hwnd)",
-        "link.go:136 Panel.Quote: without win32.SendMessage(h, win32.EM_SETMARGINS, win32.EC_LEFTMARGIN|win32...",
-        "link.go:155 Panel.PopTip: not (p.tip != 0)",
-        "link.go:167 Panel.GlyphButton: without style = TextBody (no test gets there)",
-        "link.go:58 buttonText: not (win32.SendMessage(h, win32.WM_QUERYUISTATE, 0, 0)&win32.UISF_HIDEAC...)",
-        "pages.go:137 PageView.scrollTo: r.Width() <= 2*v.gap() with <",
-        "pages.go:211 PageView.paint: to.Bottom <= 0 with <",
-        "pages.go:282 PageView.message: without v.drag = nil",
-        "panel.go:391 Panel.tipOf: not (c.tip != lines[0]) (no test gets there)",
-        "syntax.go:129 jsonWord: c <= 'Z' with <",
+        "editorview.go:167 editorView.spans: from > at with >=",
+        "editorview.go:195 editorView.paint: without v.read()",
+        "link.go:213 Panel.Progress: without win32.SetAccessibleName(h, name)",
+        "pages.go:137 PageView.scrollTo: r.Width() <= 2*v.gap() || r.Height() <= 0 with &&",
+        "pages.go:146 PageView.scrollTo: without win32.SetVScroll(v.hwnd, total, r.Height(), oy)",
+        "pages.go:208 PageView.paint: free > 2*v.gap() with >=",
+        "panel.go:148 Panel.Clear: without p.children = nil",
+        "panel.go:203 Panel.message: c != nil && c.color != 0 with ||",
+        "panel.go:253 Panel.notify: not (hdr.Code == win32.NM_RETURN) (no test gets there)",
+        "sidebar.go:147 Sidebar.step: i >= 0 with >",
         "syntax.go:249 scanner.closes: x.depth > 0 with >=",
-        "syntax.go:97 scanner.literal: n <= longest with <",
-        "texteditor.go:134 TextEditor.Recolor: without e.panel.SetColor(e.pos, pal.TextSecondary)",
-        "texteditor.go:170 TextEditor.showState: without e.view.read()",
-        "texteditor.go:177 TextEditor.showState: without win32.SetAccessibleDescription(e.field, strings.TrimPrefix(text, \"●...",
-        "tiles.go:152 TileView.reveal: r.Top < v.gap() with <=",
-        "tiles.go:154 TileView.reveal: r.Bottom+v.gap() > view with >=",
-        "tiles.go:308 TileView.message: without v.aim(at) (no test gets there)",
-        "tiles.go:333 TileView.message: v.st.caret < 0 with <=",
-        "tiles.go:361 TileView.endDrag: without win32.ReleaseCapture()",
-        "tiles_paint.go:24 TileView.paint: not (v.target > 0)",
-        "tiles_paint.go:78 TileView.paintTile: h <= 0 with <",
-        "window.go:109 wndProc: not (creating != nil)"
+        "tilenav.go:79 tileState.move: to < 0 with <=",
+        "tilenav.go:98 dropIndex: y > r.bottom with >=",
+        "tiles.go:163 TileView.At: i < to with <=",
+        "tiles.go:207 TileView.message: m != nil && m.Message == win32.WM_KEYDOWN with ||",
+        "tiles.go:353 TileView.stopDrag: without win32.KillTimer(v.hwnd, tileTimer)",
+        "tiles.go:98 TileView.Visible: h <= 0 with <",
+        "tiles_paint.go:76 TileView.paintTile: w <= 0 || h <= 0 with &&"
       ]
     }
   },
   "sources": {
-    "internal/check": "f4c637d86ef973ce",
-    "internal/ci": "96e81b0f87cd4220",
-    "internal/licences": "199191dbfda16970",
-    "internal/measure": "6d622865b385896e",
-    "internal/quality": "de28a4e8f84723fe",
-    "internal/secret": "eedf4466e1630c92",
-    "widget": "a1ad18063f989c7e"
+    "internal/check": "21d7e44bd4901e1d",
+    "internal/ci": "4404efc3de99d86c",
+    "internal/licences": "4bee0453702c9c3e",
+    "internal/measure": "41da90568767a4a2",
+    "internal/quality": "fecb36ed49b3d0dd",
+    "internal/secret": "4ada435c188b79ad",
+    "widget": "545bd38efef8f759"
   },
   "tests": []
 }

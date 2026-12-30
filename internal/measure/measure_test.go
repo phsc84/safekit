@@ -183,6 +183,48 @@ func TestProjectCheck(t *testing.T) {
 	}
 }
 
+// go would take what a target does not say from this PC.
+func TestTargetsAreSystems(t *testing.T) {
+	for _, bad := range []string{"darwin", "darwin/", "/arm64", "windows/amd64/x", " windows/amd64", ""} {
+		if got := (&Project{Critical: []string{"a"}, Targets: []string{"windows/amd64", bad}}).Check(); len(got) != 1 {
+			t.Errorf("%q: %q", bad, got)
+		}
+	}
+}
+
+// What evidence.json leaves out must not count as good.
+func TestEvidenceCheck(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.json")
+	for text, want := range map[string]string{
+		`{"reviews": [{"date": "2026-01-01", "what": "x", "serious": 0}, {"date": "2026-01-01", "what": "y", "serious": 1}]}`: "",
+		`{"reviews": [{"date": "2026-01-01", "what": "x"}]}`:                                                                  "how many serious defects",
+		`{"reviews": [{"date": "1.2.2026", "what": "x", "serious": 0}]}`:                                                      "no date",
+		`{"reviews": [{"date": "2026-02-01", "serious": 0}, {"date": "2026-01-01", "serious": 1}]}`:                           "behind a newer one",
+		`{"defects": [{"date": "1.2.2026", "what": "x"}]}`:                                                                    "no date",
+		`{"realUseSince": "2026"}`:        "no date",
+		`{"checklist": {"passed": "no"}}`: "no date",
+		`{"operations": [{"name": "save", "tests": {"crash": "n/a: ", "cancel": "n/a: a reason"}}]}`: "save, crash",
+	} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var e Evidence
+		if err := ReadJSON(path, &e); err != nil {
+			t.Fatal(err)
+		}
+		got := e.Check()
+		if want == "" && len(got) != 0 || want != "" && (len(got) != 1 || !strings.Contains(got[0], want)) {
+			t.Errorf("%s: %q, want %q", text, got, want)
+		}
+	}
+	if err := os.WriteFile(path, []byte(`{"reviews": [{"date": "2026-01-01", "seriuos": 1}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReadJSON(path, &Evidence{}); err == nil || !strings.Contains(err.Error(), "seriuos") {
+		t.Errorf("a misspelled field of a review: %v", err)
+	}
+}
+
 func TestReadJSONRefusesUnknownFields(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "x.json")
 	if err := WriteJSON(path, map[string]any{"gate": "CI", "criticl": []string{"a"}}); err != nil {

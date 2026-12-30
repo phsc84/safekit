@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -89,6 +90,28 @@ func (p Profile) blocks() map[string]map[string]int {
 }
 
 func fileOf(key string) string { return key[:strings.LastIndex(key, ".go:")+len(".go")] }
+
+// instrumentedBlock is a block in what "go tool cover -mode=set" writes: its
+// lines, and its columns as end<<16 | start.
+var instrumentedBlock = regexp.MustCompile(`(?m)^\s*(\d+), (\d+), 0x([0-9a-f]+), // \[\d+\]`)
+
+// Same reports whether the blocks of file, by its path in the module, are those
+// of its present source. instrumented is what "go tool cover -mode=set" makes of it.
+func (p Profile) Same(module, file, instrumented string) bool {
+	key := module + "/" + file
+	now := map[string]bool{}
+	for _, m := range instrumentedBlock.FindAllStringSubmatch(instrumented, -1) {
+		columns, _ := strconv.ParseUint(m[3], 16, 32)
+		now[fmt.Sprintf("%s:%s.%d,%s.%d", key, m[1], columns&0xFFFF, m[2], columns>>16)] = true
+	}
+	blocks := p.blocks()[key]
+	for b := range blocks {
+		if !now[b] {
+			return false
+		}
+	}
+	return len(blocks) == len(now)
+}
 
 // Files returns the files, by their paths in the module.
 func (p Profile) Files(module string) []string {

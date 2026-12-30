@@ -115,7 +115,7 @@ func (v *PageView) rects() ([]win32.Rect, int32) {
 	for i, p := range v.pics.pages {
 		h := w * 141 / 100 // A4 until it is loaded
 		if p.w > 0 {
-			h = int32(int64(w) * int64(p.h) / int64(p.w))
+			h = max(int32(int64(w)*int64(p.h)/int64(p.w)), 1)
 		}
 		out[i] = win32.Rect{Left: v.gap(), Top: y, Right: v.gap() + w, Bottom: y + h}
 		y += h + v.gap()
