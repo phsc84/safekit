@@ -525,3 +525,78 @@ func TestFailure(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// A tool that crashes ends the measurement: its part must not count as clean.
+func TestCheckStopsWhenAToolCrashes(t *testing.T) {
+	small(t, map[string]string{"say/govulncheck": "Scanning\n"}) // no finding, but an exit code
+	testproject.Commit(t)
+	if err := Run([]string{"check"}); err == nil || !strings.HasPrefix(err.Error(), "govulncheck "+testproject.System) {
+		t.Errorf("got %v", err)
+	}
+}
+
+// What go vet says without finding anything, such as downloads, is no finding;
+// what it finds is.
+func TestVetWithoutFindings(t *testing.T) {
+	small(t, map[string]string{"quiet/main.go": "package main\n\nfunc main() { println(\"go: downloading x\") }\n"})
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]int{"vet": 0, "govulncheck": 0, "staticcheck": 1} {
+		if got, err := r.findings(name, "", []string{"go", "run", "./quiet"}); err != nil || len(got) != want {
+			t.Errorf("%s: %q, %v; want %d", name, got, err, want)
+		}
+	}
+}
+
+// The files are those Git knows; without Git, nothing is measured. Two results
+// of the same state are the same text, so lists have an order.
+func TestFilesAndTestsHaveAnOrder(t *testing.T) {
+	small(t, map[string]string{
+		"docs/quality/evidence.json": `{"operations": [{"name": "save", "tests": {"crash": "b TestB", "cancel": "a TestA", "disk full": "b TestB", "drive missing": "a TestA2"}}]}`,
+		"a/z_test.go":                "package a\n\nimport \"testing\"\n\nfunc TestA2(t *testing.T) {}\n\nfunc TestA(t *testing.T) {}\n",
+		"b/b_test.go":                "package b\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
+		"a/a_test.go":                "package a\n",
+	})
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(must(os.Getwd())))
+	if _, err := r.size(); err == nil {
+		t.Error("size without Git")
+	}
+	if _, err := r.tests(); err == nil {
+		t.Error("tests without Git")
+	}
+	testproject.Commit(t)
+	got, err := r.tests()
+	if err != nil || !slices.Equal(got, []string{"a TestA", "a TestA2", "b TestB"}) {
+		t.Errorf("got %q, %v", got, err)
+	}
+	r.results.Checks = map[string][]string{}
+	testproject.Write(t, ".", map[string]string{"p": "mode: set\n"})
+	if err := r.coverage(map[string]string{"z": "p", "mac": "p", "gui": "p", "b": "p"}); err != nil || !slices.Equal(r.results.Profiles, []string{"b", "gui", "mac", "z"}) {
+		t.Errorf("profiles %q, %v", r.results.Profiles, err)
+	}
+}
+
+// -n limits the mutants, and each package gets the reason when it has no result.
+func TestPrepareAFewMutants(t *testing.T) {
+	small(t, map[string]string{"a/bad_test.go": "package a\n\nimport \"testing\"\n\nfunc TestBad(t *testing.T) { t.Error(\"always\") }\n"})
+	if err := Run([]string{"prepare", "-out", "out", "-n", "1"}); err != nil {
+		t.Fatal(err)
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, " mutants, 1 to try") {
+		t.Errorf("printed %q", out)
+	}
+	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("RUNNER_ENVIRONMENT", "github-hosted")
+	if err := Run([]string{"run", "-src", "-dir", "out"}); err != nil {
+		t.Fatal(err)
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, "a: the tests fail without a mutant: ") || !strings.Contains(out, "always") {
+		t.Errorf("printed %q", out)
+	}
+}
