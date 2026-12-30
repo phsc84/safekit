@@ -17,18 +17,19 @@ const (
 )
 
 var (
-	procOpenClipboard    = user32.NewProc("OpenClipboard")
-	procEmptyClipboard   = user32.NewProc("EmptyClipboard")
-	procSetClipboardData = user32.NewProc("SetClipboardData")
-	procCloseClipboard   = user32.NewProc("CloseClipboard")
-	procGetClipboardSeq  = user32.NewProc("GetClipboardSequenceNumber")
-	procRegisterClipFmt  = user32.NewProc("RegisterClipboardFormatW")
-	kernel32             = windows.NewLazySystemDLL("kernel32.dll")
-	procGlobalAlloc      = kernel32.NewProc("GlobalAlloc")
-	procGlobalLock       = kernel32.NewProc("GlobalLock")
-	procGlobalUnlock     = kernel32.NewProc("GlobalUnlock")
-	procGlobalFree       = kernel32.NewProc("GlobalFree")
-	procRtlMoveMemory    = kernel32.NewProc("RtlMoveMemory")
+	procOpenClipboard     = user32.NewProc("OpenClipboard")
+	procEmptyClipboard    = user32.NewProc("EmptyClipboard")
+	procSetClipboardData  = user32.NewProc("SetClipboardData")
+	procCloseClipboard    = user32.NewProc("CloseClipboard")
+	procGetClipboardOwner = user32.NewProc("GetClipboardOwner")
+	procGetClipboardSeq   = user32.NewProc("GetClipboardSequenceNumber")
+	procRegisterClipFmt   = user32.NewProc("RegisterClipboardFormatW")
+	kernel32              = windows.NewLazySystemDLL("kernel32.dll")
+	procGlobalAlloc       = kernel32.NewProc("GlobalAlloc")
+	procGlobalLock        = kernel32.NewProc("GlobalLock")
+	procGlobalUnlock      = kernel32.NewProc("GlobalUnlock")
+	procGlobalFree        = kernel32.NewProc("GlobalFree")
+	procRtlMoveMemory     = kernel32.NewProc("RtlMoveMemory")
 )
 
 // CopyText puts text that is no secret on the clipboard.
@@ -44,14 +45,27 @@ func CopyText(owner windows.HWND, text string) error {
 // so that Windows keeps it out of the clipboard history and the cloud
 // clipboard, and clipboard monitors leave it alone. It zeroes its UTF-16
 // copy afterwards; the clipboard keeps its own. It returns the clipboard's
-// sequence number with the secret on it, for ClearCopy.
+// sequence number with the secret on it, for ClearCopy; 0 if another program
+// has replaced it already, so there is nothing to clear. With an error, it has
+// put nothing there.
 func Copy(owner windows.HWND, secret []byte) (uint32, error) {
 	u := toUTF16(secret)
 	defer clear(u)
 	if err := copyUTF16(owner, u, true); err != nil {
 		return 0, err
 	}
-	return Sequence(), nil
+	return sequenceOf(owner), nil
+}
+
+// sequenceOf returns the clipboard's sequence number while owner is the last
+// that wrote to it, else 0. The number is read first: if another program
+// writes in between, owner is no longer the last one.
+func sequenceOf(owner windows.HWND) uint32 {
+	seq := Sequence()
+	if last, _, _ := procGetClipboardOwner.Call(); last != uintptr(owner) {
+		return 0
+	}
+	return seq
 }
 
 // Sequence returns the clipboard's sequence number, which Windows
@@ -65,13 +79,16 @@ func Sequence() uint32 {
 // put on it at sequence number seq; something copied since is left alone.
 // It reports whether it emptied it.
 func ClearCopy(owner windows.HWND, seq uint32) bool {
-	if seq == 0 || Sequence() != seq {
+	if seq == 0 {
 		return false
 	}
 	if r, _, _ := procOpenClipboard.Call(uintptr(owner)); r == 0 {
 		return false
 	}
 	defer procCloseClipboard.Call()
+	if Sequence() != seq { // while it is open, nobody else can change it
+		return false
+	}
 	r, _, _ := procEmptyClipboard.Call()
 	return r != 0
 }
@@ -79,19 +96,29 @@ func ClearCopy(owner windows.HWND, seq uint32) bool {
 // Clipboard formats that mark a secret; their value is a DWORD 0.
 var markFormats = []string{"ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"}
 
-// copyUTF16 puts the NUL-terminated text u on the clipboard.
-func copyUTF16(owner windows.HWND, u []uint16, secret bool) error {
+// copyUTF16 puts the NUL-terminated text u on the clipboard. After an error
+// the clipboard is empty, or as it was if it could not be opened.
+func copyUTF16(owner windows.HWND, u []uint16, secret bool) (err error) {
 	if r, _, err := procOpenClipboard.Call(uintptr(owner)); r == 0 {
 		return lastErr("OpenClipboard", err)
 	}
 	defer procCloseClipboard.Call()
 	procEmptyClipboard.Call()
-	if err := setClipboardData(cfUnicodeText, unsafe.Pointer(&u[0]), uintptr(len(u)*2)); err != nil {
-		return err
+	defer func() {
+		if err != nil {
+			procEmptyClipboard.Call()
+		}
+	}()
+	if secret { // first, so that the text is never there without its marks
+		if err := markSecret(); err != nil {
+			return err
+		}
 	}
-	if !secret {
-		return nil
-	}
+	return setClipboardData(cfUnicodeText, unsafe.Pointer(&u[0]), uintptr(len(u)*2))
+}
+
+// markSecret puts the formats that mark a secret on the open clipboard.
+func markSecret() error {
 	var zero uint32
 	for _, name := range markFormats {
 		n, err := windows.UTF16PtrFromString(name)

@@ -280,3 +280,48 @@ func TestLastErr(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// When Windows refuses to mark the text as a secret, it must not stay on the
+// clipboard: the caller gets no number to clear it with.
+func TestCopyLeavesNothingWhenItCannotMark(t *testing.T) {
+	owner := window(t, "STATIC", 0)
+	formats := markFormats
+	defer func() { markFormats = formats }()
+	markFormats = append(slices.Clone(formats), "") // no name for a format
+	seq, err := Copy(owner, []byte("SECRET-CODE"))
+	if err == nil || seq != 0 {
+		t.Fatalf("Copy: %d, %v; want an error", seq, err)
+	}
+	markFormats = formats
+	if text, marks := clipboard(t, owner); text != "" || marks != 0 {
+		t.Errorf("the clipboard has %q with %d marks", text, marks)
+	}
+}
+
+// If another window copies right after Copy, before the number is read, that
+// number would stand for its text, and ClearCopy would take that away.
+func TestTheNumberIsOnlyForTheOwnSecret(t *testing.T) {
+	owner := window(t, "STATIC", 0)
+	other, _, err := procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(utf16Ptr("STATIC"))), 0, 0, 0, 0, 10, 10, 0, 0, 0, 0)
+	if other == 0 {
+		t.Fatal(lastErr("CreateWindowEx", err))
+	}
+	defer procDestroyWindow.Call(other)
+
+	seq, err := Copy(owner, []byte("SECRET-CODE"))
+	if err != nil || seq == 0 || seq != Sequence() || seq != sequenceOf(owner) {
+		t.Fatalf("Copy: %d, %v; now %d", seq, err, Sequence())
+	}
+	if err := CopyText(windows.HWND(other), "user's text"); err != nil {
+		t.Fatal(err)
+	}
+	if got := sequenceOf(owner); got != 0 {
+		t.Errorf("got the number %d of another window's text", got)
+	}
+	if ClearCopy(owner, sequenceOf(owner)) {
+		t.Error("another window's text was cleared")
+	}
+	if text, _ := clipboard(t, owner); text != "user's text" {
+		t.Errorf("the clipboard has %q", text)
+	}
+}
