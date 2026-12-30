@@ -90,7 +90,7 @@ func TestCheck(t *testing.T) {
 // Clean tools have no findings, whatever they print about downloads; a test
 // that fails is one, and a changed file is named with the commit.
 func TestCheckWithAFailingTest(t *testing.T) {
-	small(t, nil)
+	small(t, map[string]string{"docs/quality/results.json": `{"profiles": ["gui"]}`})
 	testproject.Commit(t)
 	testproject.Write(t, ".", map[string]string{"a/b_test.go": "package a\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { t.Error(\"no\") }\n"})
 	if err := Run([]string{"check"}); err != nil {
@@ -104,6 +104,12 @@ func TestCheckWithAFailingTest(t *testing.T) {
 	}
 	if !slices.ContainsFunc(r.Checks["tests"], func(s string) bool { return strings.HasPrefix(s, "--- FAIL: TestB") }) {
 		t.Errorf("tests: %q", r.Checks["tests"])
+	}
+	if out := testproject.Printed(t); !strings.Contains(out, "b_test.go:5: no") {
+		t.Errorf("why the test fails was not printed:\n%s", out)
+	}
+	if len(r.Profiles) != 0 {
+		t.Errorf("a profile of the last measurement still counts: %q", r.Profiles)
 	}
 	if !strings.HasSuffix(r.Commit, " with changes") {
 		t.Errorf("commit %q", r.Commit)
@@ -175,9 +181,15 @@ func TestGuard(t *testing.T) {
 	if err := Run([]string{"guard"}); err != nil {
 		t.Errorf("nothing is above a limit: %v", err)
 	}
+	if out := testproject.Printed(t); out != "No function or file went above a limit.\n" {
+		t.Errorf("printed %q", out)
+	}
 	testproject.Write(t, ".", long(120))
 	if err := Run([]string{"guard"}); err == nil || !strings.Contains(err.Error(), "1 places") {
 		t.Errorf("a long function is new: %v", err)
+	}
+	if out := testproject.Printed(t); out != "a/long.go Long: lines 122\n" {
+		t.Errorf("printed %q", out)
 	}
 	if err := measure.WriteJSON("docs/quality/results.json", measure.Results{Size: measure.Size{Over: []measure.Over{
 		{Name: "a/long.go Long", Measure: measure.Lines, Value: 122}}}}); err != nil {
@@ -262,6 +274,9 @@ func TestTool(t *testing.T) {
 	goCache := must(output("", nil, "go", "env", "GOCACHE"))
 	t.Setenv("GOCACHE", strings.TrimSpace(goCache))
 	t.Setenv("GOPROXY", "off")
+	if got, err := Tool(".", "lint", "go tool"); err == nil {
+		t.Errorf("a tool go.mod does not name: %q", got)
+	}
 	t.Setenv("LocalAppData", cache)
 	t.Setenv("XDG_CACHE_HOME", cache)
 	if runtime.GOOS == "darwin" {
@@ -317,6 +332,9 @@ func TestMutantsFromPrepareToMerge(t *testing.T) {
 	out := t.TempDir()
 	if err := Run([]string{"prepare", "-out", out, "-only", "a"}); err != nil {
 		t.Fatal(err)
+	}
+	if text := testproject.Printed(t); !regexp.MustCompile(`(?m)^a: \d+ mutants, \d+ to try$`).MatchString(text) {
+		t.Errorf("printed %q", text)
 	}
 	if _, err := os.Stat(filepath.Join(out, "where")); err == nil {
 		t.Error("-only built another package too")
@@ -467,5 +485,43 @@ func TestFindings(t *testing.T) {
 	}
 	if got, err := r.findings("govulncheck", testproject.System, tool("govulncheck")); err == nil {
 		t.Errorf("a tool that did not work: %q", got)
+	}
+}
+
+// go test that does not even start is no result without failures.
+func TestCoverageNeedsGoTest(t *testing.T) {
+	small(t, nil)
+	r, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.results.Checks = map[string][]string{}
+	t.Setenv("GOFLAGS", "-no-such-flag")
+	if err := r.coverage(nil); err == nil || !strings.Contains(err.Error(), "no-such-flag") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestOutput(t *testing.T) {
+	got, err := output("", []string{"GOOS=plan9"}, "go", "env", "GOOS")
+	if err != nil || strings.TrimSpace(got) != "plan9" {
+		t.Errorf("got %q, %v", got, err)
+	}
+	if _, err := output("", nil, "go", "nonsense"); err == nil || !strings.Contains(err.Error(), "go nonsense: ") || !strings.Contains(err.Error(), "unknown command") {
+		t.Errorf("got %v", err)
+	}
+}
+
+// The first five lines that say what failed.
+func TestFailure(t *testing.T) {
+	log := "=== RUN TestA\n--- FAIL: TestA (0.0s)\n    a_test.go:5: wrong\nother\npanic: x\n"
+	if got := failure(log); got != "--- FAIL: TestA (0.0s) / a_test.go:5: wrong / panic: x" {
+		t.Errorf("got %q", got)
+	}
+	if got := failure(strings.Repeat("panic: x\n", 9)); strings.Count(got, "panic") != 5 {
+		t.Errorf("got %q", got)
+	}
+	if got := failure("ok\n"); got != "" {
+		t.Errorf("got %q", got)
 	}
 }

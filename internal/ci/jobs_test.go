@@ -109,7 +109,7 @@ func TestTheRaceJob(t *testing.T) {
 	if res := r.job("race"); !slices.Equal(res.Failed, []string{"gcc"}) {
 		t.Errorf("on a CI runner: %+v", res)
 	}
-	if out := testproject.Printed(t); !strings.Contains(out, "no gcc in PATH") {
+	if out := testproject.Printed(t); strings.Count(out, "no gcc in PATH") != 2 || !strings.Contains(out, "::error title=race%3A gcc::") {
 		t.Errorf("printed %q", out)
 	}
 	name := "gcc"
@@ -367,5 +367,21 @@ func TestPowerShellHasItsOwnModules(t *testing.T) {
 	Main([]string{"gui"})
 	if out := testproject.Printed(t); strings.Contains(out, "from-powershell-7") || !strings.Contains(out, "WindowsPowerShell") {
 		t.Errorf("printed\n%s", out)
+	}
+}
+
+// Only the race detector needs cgo (CI-4), whatever the environment says.
+func TestCommandSetsCgo(t *testing.T) {
+	t.Setenv("cgo_enabled", "x")
+	for cgo, want := range map[bool]string{false: "CGO_ENABLED=0", true: "CGO_ENABLED=1"} {
+		var got []string
+		for _, kv := range (&runner{}).command(cgo, "go").Env {
+			if strings.HasPrefix(strings.ToUpper(kv), "CGO_ENABLED=") {
+				got = append(got, kv)
+			}
+		}
+		if !slices.Equal(got, []string{want}) {
+			t.Errorf("cgo %v: %q", cgo, got)
+		}
 	}
 }
