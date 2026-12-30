@@ -11,7 +11,7 @@ BSD, MIT and Apache licences ask for their texts in binary distributions. The to
 
 ## 2. Settings
 
-`scripts/licences.json` of a project: `programs`, a list of the programs of a release. Any other field is an error.
+`scripts/licences.json` of a project: `programs`, a list of the programs of a release. Any other field is an error, as is one named twice.
 
 | Field | Meaning |
 |---|---|

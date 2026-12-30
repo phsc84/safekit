@@ -223,6 +223,18 @@ func TestEvidenceCheck(t *testing.T) {
 	if err := ReadJSON(path, &Evidence{}); err == nil || !strings.Contains(err.Error(), "seriuos") {
 		t.Errorf("a misspelled field of a review: %v", err)
 	}
+	for name, text := range map[string]string{
+		"behind a brace too many": `{"reviews": []}, "defects": [{"date": "2026-01-01", "what": "x"}]}`,
+		"reviews twice":           `{"reviews": [{"date": "2026-01-01", "serious": 1}], "reviews": []}`,
+		"serious twice":           `{"reviews": [{"date": "2026-01-01", "serious": 1, "serious": 0}]}`,
+	} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := ReadJSON(path, &Evidence{}); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
 }
 
 func TestReadJSONRefusesUnknownFields(t *testing.T) {

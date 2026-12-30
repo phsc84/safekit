@@ -86,9 +86,11 @@ func TestLoad(t *testing.T) {
 	for text, ok := range map[string]bool{
 		`{"programs":[{"system":"windows/amd64","package":"./cmd/x"}]}`: true,
 		`{"programs":[]}`: false,
-		`{"programs":[{"system":"windows","package":"./cmd/x"}]}`:   false,
-		`{"programs":[{"system":"windows/amd64"}]}`:                 false,
-		`{"programs":[{"system":"windows/amd64","pkg":"./cmd/x"}]}`: false,
+		`{"programs":[{"system":"windows/amd64","package":"./cmd/x"}]}, {}`:                                                          false,
+		`{"programs":[{"system":"windows/amd64","package":"./cmd/x"}], "programs":[{"system":"windows/amd64","package":"./cmd/y"}]}`: false,
+		`{"programs":[{"system":"windows","package":"./cmd/x"}]}`:                                                                    false,
+		`{"programs":[{"system":"windows/amd64"}]}`:                                                                                  false,
+		`{"programs":[{"system":"windows/amd64","pkg":"./cmd/x"}]}`:                                                                  false,
 	} {
 		put(t, file, text)
 		if _, err := load(file); (err == nil) != ok {

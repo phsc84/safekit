@@ -45,7 +45,8 @@ func TestLoad(t *testing.T) {
 		t.Errorf("%+v, %v", got, err)
 	}
 	for text, want := range map[string]string{
-		`{`: "winres.json",
+		`{`:                "winres.json",
+		settingsText + "}": "winres.json",
 		strings.Replace(settingsText, `"company"`, `"firm"`, 1):    "firm",
 		strings.Replace(settingsText, `"phsc84"`, `""`, 1):         "company is missing",
 		strings.Replace(settingsText, `2.4.1`, `2.4`, 1):           "1.2.3",

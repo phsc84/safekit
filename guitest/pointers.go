@@ -23,8 +23,8 @@ var escaping = []string{"PostMessage", "SendMessage"}
 // doesn't count: without the directive, the garbage collector may free the object or stack growth may
 // move it before Windows uses it.
 //
-// A pointer stored in a struct as an integer is not a call argument: its code keeps it alive with
-// runtime.KeepAlive.
+// A pointer stored in a struct as an integer is not a call argument, so this does not see it: its code
+// pins what it points to with runtime.Pinner. runtime.KeepAlive does not keep it in place.
 func PointerArguments(t testing.TB, root string) {
 	t.Helper()
 	bad, err := pointerArguments(root)

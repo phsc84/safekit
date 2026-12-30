@@ -3,6 +3,7 @@ package measure
 import (
 	"bytes"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"os"
 	"regexp"
@@ -110,15 +111,14 @@ type Operation struct {
 	Tests map[string]string `json:"tests"`
 }
 
-// ReadJSON reads path into v and refuses fields v does not have.
+// ReadJSON reads path into v and refuses what would be left out without a word:
+// fields v does not have, a field named twice, and text behind the last brace.
 func ReadJSON(path string, v any) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(v); err != nil {
+	if err := jsonv2.Unmarshal(data, v, jsonv2.RejectUnknownMembers(true)); err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	return nil

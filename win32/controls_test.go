@@ -3,9 +3,12 @@
 package win32
 
 import (
+	"encoding/binary"
 	"runtime"
 	"testing"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 // TestListViewStructSizes keeps the list view structs at their x64 SDK
@@ -51,4 +54,44 @@ func TestSecretFunctions(t *testing.T) {
 	if Text(edit) != "" {
 		t.Errorf("OverwriteText left %q", Text(edit))
 	}
+}
+
+// The configuration of a task dialog has the addresses of its buttons and texts as numbers. What they
+// lead to stays there when the stack grows, which moves everything on it, and when memory is collected.
+func TestTaskDialogKeepsItsButtons(t *testing.T) {
+	texts := []string{"Delete", "Keep"}
+	d := TaskDialog{Title: "Title", Buttons: []TaskButton{{ID: 101, Text: texts[0]}, {ID: 102, Text: texts[1]}},
+		Radios: []TaskButton{{ID: 201, Text: texts[0]}}}
+	done := make(chan bool)
+	go func() { // with a small stack of its own
+		defer close(done)
+		var pin runtime.Pinner
+		defer pin.Unpin()
+		cfg := d.config(0, &pin)
+		growStack(2000)
+		runtime.GC()
+		at := func(b []byte, i int) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&b[i])) }
+		if title := windows.UTF16PtrToString((*uint16)(at(cfg, 28))); title != d.Title {
+			t.Errorf("the title is %q", title)
+		}
+		for place, want := range map[int][]TaskButton{64: d.Buttons, 80: d.Radios} {
+			b := unsafe.Slice((*byte)(at(cfg, place)), 12*len(want))
+			for i, w := range want {
+				id, text := int32(binary.LittleEndian.Uint32(b[12*i:])), windows.UTF16PtrToString((*uint16)(at(b, 12*i+4)))
+				if id != w.ID || text != w.Text {
+					t.Errorf("button %d is %d %q, want %d %q", i, id, text, w.ID, w.Text)
+				}
+			}
+		}
+	}()
+	<-done
+}
+
+//go:noinline
+func growStack(n int) byte {
+	var a [512]byte
+	if n > 0 {
+		a[n%len(a)] = growStack(n - 1)
+	}
+	return a[n%len(a)]
 }

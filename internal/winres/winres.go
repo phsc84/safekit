@@ -4,8 +4,7 @@
 package winres
 
 import (
-	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"flag"
 	"fmt"
@@ -35,9 +34,7 @@ func Load(path string) (Settings, error) {
 	if err != nil {
 		return s, err
 	}
-	d := json.NewDecoder(bytes.NewReader(data))
-	d.DisallowUnknownFields()
-	if err := d.Decode(&s); err != nil {
+	if err := json.Unmarshal(data, &s, json.RejectUnknownMembers(true)); err != nil {
 		return s, fmt.Errorf("%s: %w", path, err)
 	}
 	for _, f := range [][2]string{{"name", s.Name}, {"company", s.Company}, {"copyright", s.Copyright}, {"filename", s.Filename}, {"icon", s.Icon}} {

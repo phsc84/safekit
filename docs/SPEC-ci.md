@@ -19,7 +19,7 @@ The checks are defined once, in one program that runs a job the same way on a PC
 
 ## 3. Settings
 
-From `docs/quality/project.json`: `targets` (the systems the static checks run for), `tools`, `support` (packages for tests), `deadcodeAllowed`. From `scripts/ci/ci.json`, where an unknown field is an error:
+From `docs/quality/project.json`: `targets` (the systems the static checks run for), `tools`, `support` (packages for tests), `deadcodeAllowed`. From `scripts/ci/ci.json`, where an unknown field, a field named twice and anything behind the last brace are errors:
 
 | Field | Meaning |
 |---|---|
