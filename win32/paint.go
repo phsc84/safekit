@@ -173,8 +173,8 @@ func RoundRect(hdc uintptr, r Rect, diameter int32) {
 // DrawText draws text in r with DT_ flags; with DT_CALCRECT it measures
 // instead and returns the rectangle the text needs.
 func DrawText(hdc uintptr, text string, r Rect, flags uint32) Rect {
-	s, err := windows.UTF16FromString(text)
-	if err != nil || len(s) <= 1 {
+	s := utf16Of(text)
+	if len(s) <= 1 {
 		return Rect{Left: r.Left, Top: r.Top, Right: r.Left, Bottom: r.Top}
 	}
 	procDrawTextW.Call(hdc, uintptr(unsafe.Pointer(&s[0])), uintptr(len(s)-1), uintptr(unsafe.Pointer(&r)), uintptr(flags))

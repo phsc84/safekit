@@ -50,5 +50,6 @@ func ClipboardSequence() uint32 { return secret.Sequence() }
 
 // ClearSecretCopy empties the clipboard if it still holds what CopySecret
 // put on it at sequence number seq; something copied since is left alone.
-// It reports whether it emptied it.
-func ClearSecretCopy(owner HWND, seq uint32) bool { return secret.ClearCopy(owner, seq) }
+// While another program has the clipboard open, it tries again for a second.
+// With an error, the secret is still there: the program has to tell the user.
+func ClearSecretCopy(owner HWND, seq uint32) error { return secret.ClearCopy(owner, seq) }

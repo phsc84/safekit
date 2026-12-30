@@ -100,7 +100,7 @@ func (tr *Trail) paint(hdc uintptr, r win32.Rect) {
 			x += checkW + s.Px(4)
 			color = pal.Text
 		case StepCurrent:
-			style, color = TextStrong, pal.AccentText
+			style, color = TextStrong, pal.onSelection(pal.AccentText)
 		}
 		w, _ := t.Fonts.Measure(step.Text, style)
 		if step.State == StepCurrent {

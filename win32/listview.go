@@ -6,8 +6,6 @@ package win32
 
 import (
 	"unsafe"
-
-	"golang.org/x/sys/windows"
 )
 
 // List view (SysListView32) in report mode with groups.
@@ -210,8 +208,7 @@ func ListSetup(lv HWND) {
 // ListInsertColumn adds column i with its header text and width (pixels);
 // right aligns the column.
 func ListInsertColumn(lv HWND, i int, text string, width int32, right bool) {
-	t, _ := windows.UTF16PtrFromString(text)
-	c := lvColumn{Mask: LVCF_FMT | LVCF_WIDTH | LVCF_TEXT, Cx: width, Text: t}
+	c := lvColumn{Mask: LVCF_FMT | LVCF_WIDTH | LVCF_TEXT, Cx: width, Text: UTF16(text)}
 	if right {
 		c.Fmt = LVCFMT_RIGHT
 	}
@@ -235,15 +232,14 @@ const LVGF_TASK = 0x00000200
 // ListInsertGroup adds a collapsible group with header text and, unless
 // task is "", a task link that sends LVN_LINKCLICK.
 func ListInsertGroup(lv HWND, id int32, header, task string, collapsed bool) {
-	h, _ := windows.UTF16PtrFromString(header)
-	g := lvGroup{Mask: LVGF_HEADER | LVGF_GROUPID | LVGF_STATE, Header: h, GroupID: id,
+	g := lvGroup{Mask: LVGF_HEADER | LVGF_GROUPID | LVGF_STATE, Header: UTF16(header), GroupID: id,
 		StateMask: LVGS_COLLAPSIBLE | LVGS_COLLAPSED, State: LVGS_COLLAPSIBLE}
 	if collapsed {
 		g.State |= LVGS_COLLAPSED
 	}
 	if task != "" {
 		g.Mask |= LVGF_TASK
-		g.Task, _ = windows.UTF16PtrFromString(task)
+		g.Task = UTF16(task)
 	}
 	g.Size = uint32(unsafe.Sizeof(g))
 	SendMessage(lv, LVM_INSERTGROUP, ^uintptr(0), uintptr(unsafe.Pointer(&g)))
@@ -260,15 +256,13 @@ func ListGroupCollapsed(lv HWND, id int32) bool {
 // ListInsertItem adds an item with the text of column 0 to group and
 // returns its index; param identifies it.
 func ListInsertItem(lv HWND, text string, group int32, param uintptr) int {
-	t, _ := windows.UTF16PtrFromString(text)
-	it := lvItem{Mask: LVIF_TEXT | LVIF_PARAM | LVIF_GROUPID, Item: 1 << 30, Text: t, Param: param, GroupID: group}
+	it := lvItem{Mask: LVIF_TEXT | LVIF_PARAM | LVIF_GROUPID, Item: 1 << 30, Text: UTF16(text), Param: param, GroupID: group}
 	return int(int32(SendMessage(lv, LVM_INSERTITEMW, 0, uintptr(unsafe.Pointer(&it)))))
 }
 
 // ListSetText sets the text of column sub of item i.
 func ListSetText(lv HWND, i, sub int, text string) {
-	t, _ := windows.UTF16PtrFromString(text)
-	it := lvItem{SubItem: int32(sub), Text: t}
+	it := lvItem{SubItem: int32(sub), Text: UTF16(text)}
 	SendMessage(lv, LVM_SETITEMTEXTW, uintptr(i), uintptr(unsafe.Pointer(&it)))
 }
 
@@ -407,8 +401,7 @@ func ListSetupPlain(lv HWND, checkboxes bool) {
 // ListAddItem appends an item with the text of column 0; param identifies
 // it. It returns the item's index.
 func ListAddItem(lv HWND, text string, param uintptr) int {
-	t, _ := windows.UTF16PtrFromString(text)
-	it := lvItem{Mask: LVIF_TEXT | LVIF_PARAM, Item: 1 << 30, Text: t, Param: param}
+	it := lvItem{Mask: LVIF_TEXT | LVIF_PARAM, Item: 1 << 30, Text: UTF16(text), Param: param}
 	return int(int32(SendMessage(lv, LVM_INSERTITEMW, 0, uintptr(unsafe.Pointer(&it)))))
 }
 
@@ -453,7 +446,7 @@ func (n *NMLVGetInfoTip) SetText(text string) {
 	if n.Text == nil || n.TextMax <= 0 {
 		return
 	}
-	u, _ := windows.UTF16FromString(text)
+	u := utf16Of(text)
 	buf := unsafe.Slice(n.Text, n.TextMax)
 	k := copy(buf[:n.TextMax-1], u)
 	buf[min(k, int(n.TextMax)-1)] = 0

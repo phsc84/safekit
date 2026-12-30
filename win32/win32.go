@@ -6,6 +6,7 @@ package win32
 
 import (
 	"fmt"
+	"strings"
 	"syscall"
 	"unsafe"
 
@@ -233,13 +234,13 @@ func lastErr(fn string, err error) error {
 	return fmt.Errorf("%s failed: %w", fn, err)
 }
 
-// UTF16 converts s for a Windows call; s must not contain NUL.
-func UTF16(s string) *uint16 {
-	p, err := windows.UTF16PtrFromString(s)
-	if err != nil {
-		p, _ = windows.UTF16PtrFromString("")
-	}
-	return p
+// UTF16 converts s for a Windows call. A NUL would end the text there, so it
+// becomes the sign for it, ␀.
+func UTF16(s string) *uint16 { return &utf16Of(s)[0] }
+
+// utf16Of is UTF16 with the length; the NUL at the end is part of it.
+func utf16Of(s string) []uint16 {
+	return windows.StringToUTF16(strings.ReplaceAll(s, "\x00", "␀"))
 }
 
 // ModuleHandle returns the handle of the executable.

@@ -56,7 +56,7 @@ type openFileName struct {
 func SaveDialog(owner HWND, title, name string) (path string, ok bool, err error) {
 	const overwritePrompt, hideReadOnly, noChangeDir, pathMustExist, explorer, dontAddToRecent = 0x2, 0x4, 0x8, 0x800, 0x80000, 0x2000000
 	buf := make([]uint16, 32768)
-	copy(buf[:len(buf)-1], windows.StringToUTF16(name))
+	copy(buf[:len(buf)-1], utf16Of(name))
 	ext := strings.TrimPrefix(filepath.Ext(name), ".")
 	filter := "All files (*.*)\x00*.*\x00\x00"
 	if ext != "" {
@@ -64,7 +64,7 @@ func SaveDialog(owner HWND, title, name string) (path string, ok bool, err error
 	}
 	var utf []uint16
 	for _, part := range strings.Split(filter, "\x00") {
-		utf = append(utf, windows.StringToUTF16(part)...)
+		utf = append(utf, utf16Of(part)...)
 	}
 	o := openFileName{Owner: owner, Filter: &utf[0], FilterIndex: 1, File: &buf[0], MaxFile: uint32(len(buf)), Title: UTF16(title),
 		Flags: overwritePrompt | hideReadOnly | noChangeDir | pathMustExist | explorer | dontAddToRecent}

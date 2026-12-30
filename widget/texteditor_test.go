@@ -39,6 +39,40 @@ func TestTextEditorKeepsText(t *testing.T) {
 	}
 }
 
+// Every character is either kept by the control or known to be changed by it; a text that has some of them all
+// is only changed where the user has changed it.
+func TestTextEditorKeepsEveryCharacter(t *testing.T) {
+	e := testEditor(t)
+	var b strings.Builder
+	n := 0
+	check := func() {
+		text := b.String()
+		e.SetText(text)
+		if got := e.shown(); got != e.src.shown {
+			t.Errorf("the control changes something from %+.60q", text)
+		}
+		win32.SelectRange(e.Field(), 0, 1)
+		win32.ReplaceSelection(e.Field(), "x")
+		if got := e.Text(); got != "x"+text[1:] {
+			t.Errorf("after a change in the first line, another one differs in %+.60q", text)
+		}
+		b.Reset()
+	}
+	for r := rune(0); r <= 0xFFFF; r++ {
+		if r == '\n' || r >= 0xD800 && r < 0xE000 {
+			continue
+		}
+		b.WriteString("a" + string(r) + "b\n")
+		if n++; n%2048 == 0 {
+			check()
+		}
+	}
+	for r := rune(0x10000); r <= 0x10FFFF; r += 0xFFF1 { // some of each plane, and its end
+		b.WriteString("a" + string(r) + string(r|0xFFFF) + "b\n")
+	}
+	check()
+}
+
 func TestTextEditorTab(t *testing.T) {
 	e := testEditor(t)
 	const text = "one\ntwo\nthree\nTwo\n"

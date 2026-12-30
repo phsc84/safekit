@@ -43,7 +43,7 @@ type Panel struct {
 	// tip shows the tips of the children: their own (Tip) and the full
 	// text of a label that is cut off. tipText keeps the shown text alive.
 	tip     win32.HWND
-	tipText []uint16
+	tipText *uint16
 }
 
 // child is a control the panel created; it styles it.
@@ -246,8 +246,8 @@ func (p *Panel) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) (ui
 // what the owner of the panel wants to know.
 func (p *Panel) notify(hdr *win32.NMHdr) uintptr {
 	if hdr.Code == win32.TTN_GETDISPINFOW && p.tip != 0 && hdr.HwndFrom == p.tip {
-		p.tipText, _ = windows.UTF16FromString(p.tipOf(win32.HWND(hdr.IDFrom)))
-		win32.TooltipTextOf(hdr).Text = &p.tipText[0]
+		p.tipText = win32.UTF16(p.tipOf(win32.HWND(hdr.IDFrom)))
+		win32.TooltipTextOf(hdr).Text = p.tipText
 		return 0
 	}
 	if c := p.find(hdr.HwndFrom); c != nil && c.link && (hdr.Code == win32.NM_CLICK || hdr.Code == win32.NM_RETURN) {

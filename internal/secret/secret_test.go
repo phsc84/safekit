@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"slices"
 	"testing"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -276,8 +277,8 @@ func TestClearCopyLeavesWhatWasCopiedSince(t *testing.T) {
 	if text, marks := clipboard(t, owner); text != "SECRET-CODE" || marks != len(markFormats) {
 		t.Errorf("the clipboard has %q with %d marks", text, marks)
 	}
-	if !ClearCopy(owner, seq) || Sequence() == seq {
-		t.Error("the secret must be taken off the clipboard")
+	if err := ClearCopy(owner, seq); err != nil || Sequence() == seq {
+		t.Errorf("the secret must be taken off the clipboard: %v", err)
 	}
 	if text, _ := clipboard(t, owner); text != "" {
 		t.Errorf("the clipboard still has %q", text)
@@ -289,8 +290,8 @@ func TestClearCopyLeavesWhatWasCopiedSince(t *testing.T) {
 	if err := CopyText(owner, "user's text"); err != nil {
 		t.Fatal(err)
 	}
-	if ClearCopy(owner, seq) || ClearCopy(owner, 0) {
-		t.Error("something copied since must be left alone")
+	if err := errors.Join(ClearCopy(owner, seq), ClearCopy(owner, 0)); err != nil {
+		t.Error(err)
 	}
 	if text, marks := clipboard(t, owner); text != "user's text" || marks != 0 {
 		t.Errorf("the clipboard has %q with %d marks", text, marks)
@@ -312,12 +313,43 @@ func TestClipboardInUse(t *testing.T) {
 	if _, err := Copy(gone, []byte("x")); err == nil {
 		t.Error("Copy reports nothing")
 	}
-	if ClearCopy(gone, seq) {
-		t.Error("ClearCopy claims to have emptied the clipboard")
+	if err := ClearCopy(gone, seq); err == nil {
+		t.Error("the secret is still there, and ClearCopy reports nothing")
 	}
 	// Closed again, so that setClipboardData has no clipboard to write to.
 	if err := setClipboardData(cfUnicodeText, unsafe.Pointer(&[]uint16{0}[0]), 2); err == nil {
 		t.Error("writing to a closed clipboard reports nothing")
+	}
+}
+
+// A program that has the clipboard open only for a moment, such as a
+// clipboard monitor, keeps nothing from being cleared.
+func TestClearCopyWaitsForTheClipboard(t *testing.T) {
+	owner := window(t, "STATIC", 0)
+	seq, err := Copy(owner, []byte("SECRET-CODE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened := make(chan bool)
+	go func() {
+		runtime.LockOSThread() // never unlocked: the thread had a window
+		procSetThreadDesktop.Call(desktop)
+		other, _, _ := procCreateWindowEx.Call(0, uintptr(unsafe.Pointer(utf16Ptr("STATIC"))), 0, 0, 0, 0, 10, 10, 0, 0, 0, 0)
+		r, _, _ := procOpenClipboard.Call(other)
+		opened <- r != 0
+		time.Sleep(3 * openPause)
+		procCloseClipboard.Call()
+		opened <- false
+	}()
+	if !<-opened {
+		t.Fatal("test setup: the other window can't open the clipboard")
+	}
+	if err := ClearCopy(owner, seq); err != nil {
+		t.Error(err)
+	}
+	<-opened
+	if text, _ := clipboard(t, owner); text != "" {
+		t.Errorf("the clipboard still has %q", text)
 	}
 }
 
@@ -367,8 +399,8 @@ func TestTheNumberIsOnlyForTheOwnSecret(t *testing.T) {
 	if got := sequenceOf(owner); got != 0 {
 		t.Errorf("got the number %d of another window's text", got)
 	}
-	if ClearCopy(owner, sequenceOf(owner)) {
-		t.Error("another window's text was cleared")
+	if err := ClearCopy(owner, sequenceOf(owner)); err != nil {
+		t.Error(err)
 	}
 	if text, _ := clipboard(t, owner); text != "user's text" {
 		t.Errorf("the clipboard has %q", text)

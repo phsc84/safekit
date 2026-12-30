@@ -5,41 +5,132 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // The text of a TextEditor: the field has its own line ends; what the user did not change comes
 // back byte for byte. Positions are UTF-16 units with one unit per line end, as the rich edit counts.
 
-// editorText is a text as it was given. held is what the control made of it, with \n: it takes
-// some characters, e.g. U+2028, for line ends.
-type editorText struct{ orig, held string }
+// editorText is a text as it was given. The control changes some characters, e.g. U+2028 to a line end. In their
+// place it gets stand-ins, which become the characters again when the text is read, wherever they are then.
+type editorText struct {
+	orig   string
+	shown  string // what the control gets: with \n, without a BOM, with the stand-ins
+	held   string // what the control made of it, with \n
+	end    string // the line end that most lines have
+	ended  bool   // there is one behind the last line
+	hidden map[rune]string
+}
 
 func newEditorText(orig string) editorText {
 	t := editorText{orig: orig}
-	t.held = t.shown()
+	t.measure()
+	text := strings.TrimPrefix(orig, "\ufeff")
+	if t.end == "\r" {
+		text = strings.ReplaceAll(text, "\r", "\n")
+	}
+	t.shown = t.hide(strings.ReplaceAll(text, "\r\n", "\n"))
+	t.held = t.shown
 	return t
 }
 
-var lineEnds = strings.NewReplacer("\r\n", "\n", "\r", "\n")
+// savedAs is the text after it was saved as orig, while the control held held. The stand-ins stay.
+func (t editorText) savedAs(orig, held string) editorText {
+	t.orig, t.shown, t.held = orig, held, held
+	t.measure()
+	return t
+}
 
-// shown is the text with \n as line end and without a BOM.
-func (t editorText) shown() string { return lineEnds.Replace(strings.TrimPrefix(t.orig, "\ufeff")) }
+// measure notes the line ends of orig. A \r alone is one only in a text without \n.
+func (t *editorText) measure() {
+	lf, crlf := strings.Count(t.orig, "\n"), strings.Count(t.orig, "\r\n")
+	switch {
+	case crlf > 0 && crlf*2 >= lf:
+		t.end = "\r\n"
+	case lf == 0 && strings.Contains(t.orig, "\r"):
+		t.end = "\r"
+	default:
+		t.end = "\n"
+	}
+	t.ended = strings.HasSuffix(t.orig, "\n") || t.end == "\r" && strings.HasSuffix(t.orig, "\r")
+}
+
+// changes reports whether the rich edit does not keep a character: it makes a line end or a space of it, or ends
+// the text there. A test tries all of Unicode.
+func changes(r rune) bool {
+	switch r {
+	case 0, '\a', '\v', '\r', '\u2028', '\u2029':
+		return true
+	}
+	return r >= 0xFDD0 && r <= 0xFDEF || r >= 0xFFF9 && r <= 0xFFFF
+}
+
+// hide puts stand-ins in the place of the characters the control changes, and of bytes that are no UTF-8. They
+// are characters for private use that the text does not have. A byte that is no UTF-8 counts as U+FFFD.
+func (t *editorText) hide(text string) string {
+	if !strings.ContainsFunc(text, changes) {
+		return text
+	}
+	used := map[rune]bool{}
+	for _, r := range text {
+		if r >= firstStandIn {
+			used[r] = true
+		}
+	}
+	t.hidden = map[rune]string{}
+	standIns := map[string]rune{}
+	next := lastStandIn
+	var b strings.Builder
+	for len(text) > 0 {
+		r, size := utf8.DecodeRuneInString(text)
+		part := text[:size]
+		text = text[size:]
+		if !changes(r) {
+			b.WriteString(part)
+			continue
+		}
+		if standIns[part] == 0 {
+			for used[next] {
+				next--
+			}
+			standIns[part], t.hidden[next] = next, part
+			next--
+		}
+		b.WriteRune(standIns[part])
+	}
+	return b.String()
+}
+
+// The last plane of Unicode is for private use.
+const firstStandIn, lastStandIn rune = 0x100000, 0x10FFFD
 
 // back is the text to save: field is what the control holds.
 func (t editorText) back(field string) string {
 	field = lineEnds.Replace(field)
-	shown := t.shown()
 	if field == t.held {
 		return t.orig
 	}
-	if strings.HasSuffix(shown, "\n") && field != "" && !strings.HasSuffix(field, "\n") {
+	if t.ended && field != "" && !strings.HasSuffix(field, "\n") {
 		field += "\n"
 	}
-	if crlf := strings.Count(t.orig, "\r\n"); crlf > 0 && crlf*2 >= strings.Count(shown, "\n") {
-		field = strings.ReplaceAll(field, "\n", "\r\n")
+	if t.end != "\n" {
+		field = strings.ReplaceAll(field, "\n", t.end)
 	}
-	return field
+	if len(t.hidden) == 0 {
+		return field
+	}
+	var b strings.Builder
+	for _, r := range field {
+		if part, ok := t.hidden[r]; ok {
+			b.WriteString(part)
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
+
+var lineEnds = strings.NewReplacer("\r\n", "\n", "\r", "\n")
 
 // lineRange returns where line (from 1) of a text with \n begins and ends.
 func lineRange(text string, line int) (from, to int) {

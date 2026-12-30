@@ -50,9 +50,7 @@ func (v *TileView) paintTile(hdc uintptr, i int) {
 	switch {
 	case v.st.sel[i]:
 		back, line = pal.Selection, pal.Accent
-		if back == pal.Accent { // high contrast
-			fore, second = pal.OnAccent, pal.OnAccent
-		}
+		fore, second = pal.onSelection(fore), pal.onSelection(second)
 	case i == v.hover:
 		back, line = pal.SurfaceAlt, pal.SurfaceAlt
 	}

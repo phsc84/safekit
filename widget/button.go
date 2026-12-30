@@ -83,12 +83,15 @@ func paintButton(t *Theme, hwnd win32.HWND, hdc uintptr, r win32.Rect, back Colo
 		face, fore = pal.SurfaceAlt, pal.TextSecondary
 	case primary:
 		face, fore = pal.Accent, pal.OnAccent
-		if pushed || hot {
+		if (pushed || hot) && !pal.highContrast() { // there, text on it could not be read in every theme
 			face = pal.AccentText
 		}
 		line = face
+		if pushed || hot {
+			line = pal.AccentText
+		}
 	case checked:
-		face, line = pal.Selection, pal.AccentText
+		face, line, fore = pal.Selection, pal.AccentText, pal.onSelection(pal.Text)
 	case pushed:
 		face = pal.Control
 	case hot:

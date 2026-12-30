@@ -28,7 +28,7 @@ There is no overall score, because a good average would hide a weak place. The r
 
 ## 3. Conditions
 
-The numbers are the same for all three projects. They are constants in the shared module [safekit](https://github.com/phsc84/safekit) (`internal/measure`), not settings. They may be corrected once, after the first complete measurement; after that they stay, so that reports can be compared.
+The numbers are the same for all projects. They are constants in the shared module [safekit](https://github.com/phsc84/safekit) (`internal/measure`), not settings. They may be corrected once, after the first complete measurement; after that they stay, so that reports can be compared.
 
 | Level | Condition | Target |
 |---|---|---|
@@ -81,7 +81,7 @@ In `evidence.json`, a failure without a test is `""`. One that cannot happen is 
 
 ### 5.1 Method
 
-Coverage says that a line ran, not that a test would notice if it were wrong. So the tool changes the program in small ways and runs the package's own tests on each change (a *mutant*). A test that fails has noticed it.
+Coverage says that a line ran, not that a test would notice if it were wrong. So the tool changes the program in small ways and runs the package's own tests on each change (a *mutant*). A test that fails has noticed it. If the test program does not even start, the package has no result.
 
 The changes: a limit moved by one (`<` for `<=`), a condition turned around, `&&` for `||`, `++` for `--`, a call or an assignment left out, no error returned where there was one.
 
@@ -89,7 +89,7 @@ The changes: a limit moved by one (`<` for `<=`), a condition turned around, `&&
 - Up to 150 mutants per package are tried. Which ones depends only on the code of the package and its tests: the same state gives the same choice, and any change gives a new one. Otherwise tests written for the mutants of one choice would raise the number without saying anything about the others. A package counts by its number of mutants.
 - Each mutant runs only the tests that reach it. One that no test reaches counts as not noticed.
 - Each test must pass alone without a mutant, before and after the run, also several at once. Otherwise the package has no result.
-- A result belongs to one state of a package. If a Go file in it changes, tests included, the result is out of date.
+- A result belongs to one state of a package. If a Go file in it changes, tests and their `testdata` included, the result is out of date.
 
 Some mutants change nothing that matters, so no test can notice them. That is why the target is 80 % and not 100 %.
 
