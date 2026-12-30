@@ -203,7 +203,7 @@ func TestProjectNeedsPackagesAndTargets(t *testing.T) {
 // What deadcode prints besides its findings is no function, but must not be
 // lost: it may say that it did not work.
 func TestDeadKeepsOtherLines(t *testing.T) {
-	got, err := Dead([][]string{{"no packages"}}, "")
+	got, err := Dead(t.TempDir(), []Unreached{{"windows/amd64", []string{"no packages", "go: downloading x v1"}}, {"darwin/arm64", []string{"no packages"}}, {"linux/amd64", nil}}, "")
 	if err != nil || !slices.Equal(got, []string{"no packages"}) {
 		t.Errorf("%q, %v", got, err)
 	}

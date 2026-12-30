@@ -221,6 +221,9 @@ func texts(mods []module) ([]byte, error) {
 			if err != nil {
 				return nil, err
 			}
+			if len(bytes.TrimSpace(t)) == 0 {
+				continue
+			}
 			found = found || !strings.HasPrefix(strings.ToUpper(e.Name()), "NOTICE")
 			title := strings.TrimSpace(m.Path+" "+m.Version) + ": " + e.Name()
 			fmt.Fprintf(&b, "%s\n%s\n\n%s\n\n\n", title, strings.Repeat("=", len(title)),
@@ -233,7 +236,14 @@ func texts(mods []module) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
+// notTexts are the endings of files about licences that are no licence: the
+// source of a program, its settings and data.
+var notTexts = strings.Fields(".go .mod .sum .s .c .h .cc .cpp .rs .java .js .mjs .ts .py .rb .pl .php .sh .bat .cmd .ps1 .json .yaml .yml .toml .xml .csv .ini .cfg .tmpl .tpl .gotmpl .css .png .svg .bak .orig")
+
 func isLicence(name string) bool {
+	if slices.Contains(notTexts, strings.ToLower(filepath.Ext(name))) {
+		return false
+	}
 	n := strings.ToUpper(name)
 	return slices.ContainsFunc([]string{"LICENSE", "LICENCE", "COPYING", "NOTICE"}, func(p string) bool { return strings.HasPrefix(n, p) })
 }

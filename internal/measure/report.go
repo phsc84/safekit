@@ -132,12 +132,17 @@ func mutationCells(m *Mutation, source string) (noticed, tried string) {
 		return "not measured", ""
 	case m.Error != "":
 		return "could not be measured: " + cell(m.Error), ""
-	case m.Tried == 0:
+	case m.Total == 0:
 		return "no mutants", ""
+	case m.Tried == 0:
+		return "none tried", ""
 	}
 	noticed = fmt.Sprintf("%.0f %%", 100*float64(m.Killed)/float64(m.Tried))
 	if m.Source != source {
 		noticed += ", out of date"
+	}
+	if m.tooFew() {
+		noticed += ", too few tried"
 	}
 	return noticed, fmt.Sprintf("%d of %d", m.Tried, m.Total)
 }

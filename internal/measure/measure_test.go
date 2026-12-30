@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -34,7 +35,7 @@ func TestComplexity(t *testing.T) {
 		"func f(xs []int) bool { return len(xs) > 0 && xs[0] == 1 && a == b }": 3,
 	} {
 		_, f := parse(t, "package p\n"+src)
-		if got := complexity(f.Decls[0].(*ast.FuncDecl)); got != want {
+		if got := complexity(f.Decls[0]); got != want {
 			t.Errorf("%s: %d, want %d", src, got, want)
 		}
 	}
@@ -58,6 +59,24 @@ func TestSizeListsWhatIsAboveALimit(t *testing.T) {
 	}
 }
 
+// Functions in the variables of a package count as well: of each variable, the
+// largest one.
+func TestSizeOfFunctionsInVariables(t *testing.T) {
+	branches := func(n int) string { return "func() {\n" + strings.Repeat("\tif a { }\n", n) + "}" }
+	src := "package p\nvar one, two = 1, " + branches(20) + "\n" +
+		"var table = map[string]func(){\n\"a\": " + branches(25) + ",\n\"b\": " + branches(22) + ",\n}\n" +
+		"var x, y = func() (int, int) { " + strings.Repeat("\n", 100) + "return 1, 2 }()\n" +
+		"var outer = func() { _ = " + branches(1) + " }\n" +
+		"const c = 1\ntype t struct{}\n"
+	fset, f := parse(t, src)
+	var s Size
+	s.Add(fset, "y.go", f)
+	want := []Over{{"y.go two", Complexity, 21}, {"y.go table", Complexity, 26}, {"y.go x", Lines, 101}}
+	if !slices.Equal(s.Over, want) || s.Functions != 5 {
+		t.Errorf("got %+v, want %v", s, want)
+	}
+}
+
 func TestProfilesOfTwoSystemsAddUp(t *testing.T) {
 	p := Profile{}
 	for _, text := range []string{
@@ -75,20 +94,62 @@ func TestProfilesOfTwoSystemsAddUp(t *testing.T) {
 	if got["a"].Percent() != 87.5 || (Coverage{}).Percent() != 100 {
 		t.Errorf("percent: %v, %v", got["a"].Percent(), Coverage{}.Percent())
 	}
-	if p.Read(strings.NewReader("nonsense\n")) == nil {
-		t.Error("a broken profile was read")
+	if files := p.Files("ex.org/m"); !slices.Equal(files, []string{"a/mac.go", "a/x.go", "m.go"}) {
+		t.Errorf("files %q", files)
+	}
+	for _, line := range []string{"nonsense", "x.go:1.1,2.2 3", "nonsense 3 1", "x.go:1.1,2.2 a 1", "x.go:1.1,2.2 3 a", "x.go:1.1,2.2 3 -1"} {
+		if p.Read(strings.NewReader(line+"\n")) == nil {
+			t.Errorf("%q was read", line)
+		}
+	}
+	// A profile of an older state of the code.
+	for _, old := range []string{"ex.org/m/m.go:1.1,2.2 3 1", "ex.org/m/m.go:1.1,3.2 2 1", "ex.org/m/m.go:1.1,2.2 2 1\nex.org/m/m.go:4.1,5.2 1 1"} {
+		if err := p.Read(strings.NewReader(old)); err == nil || !strings.Contains(err.Error(), "ex.org/m/m.go") {
+			t.Errorf("%q was mixed in: %v", old, err)
+		}
+	}
+	if got := p.Packages("ex.org/m")[""]; got != (Coverage{2, 0}) {
+		t.Errorf("a refused profile left %v", got)
+	}
+	// With a space in the name, and the same block twice in one profile.
+	p = Profile{}
+	if err := p.Read(strings.NewReader("ex.org/m/two words.go:1.1,2.2 3 1\nex.org/m/two words.go:1.1,2.2 3 0\n")); err != nil || p.Packages("ex.org/m")[""] != (Coverage{3, 3}) {
+		t.Errorf("%v, %v", p, err)
 	}
 }
 
 func TestDead(t *testing.T) {
-	windows := []string{`internal\a\x.go:3:6: unreachable func: f`, "internal/a/x.go:9:6: unreachable func: T.g", "internal/copy/c.go:1:1: unreachable func: h"}
-	mac := []string{"internal/a/x.go:3:6: unreachable func: f", "internal/copy/c.go:1:1: unreachable func: h"}
-	got, err := Dead([][]string{windows, mac}, "^internal/copy/")
-	if err != nil || !slices.Equal(got, []string{"internal/a/x.go f"}) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "internal", "a"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{
+		"x.go": "package a\n", "x_windows.go": "package a\n", "x_darwin.go": "package a\n",
+		"unix.go": "//go:build !windows\n\npackage a\n", "cgo.go": "//go:build cgo\n\npackage a\n",
+	} {
+		if err := os.WriteFile(filepath.Join(root, "internal", "a", name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	line := func(file, name string) string { return file + ":3:6: unreachable func: " + name }
+	windows := Unreached{"windows/amd64", []string{
+		line(`internal\a\x.go`, "f"), line("internal/a/x.go", "T.g"), line("internal/copy/c.go", "h"),
+		line("internal/a/x_windows.go", "onlyThere"), line("internal/a/cgo.go", "c"),
+	}}
+	mac := Unreached{"darwin/arm64", []string{
+		line("internal/a/x.go", "f"), line("internal/copy/c.go", "h"), line("internal/a/unix.go", "onlyHere"),
+	}}
+	want := []string{"internal/a/x.go f", "internal/a/x_windows.go onlyThere", "internal/a/cgo.go c", "internal/a/unix.go onlyHere"}
+	got, err := Dead(root, []Unreached{windows, mac}, "^internal/copy/")
+	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("got %q, %v", got, err)
 	}
-	if _, err := Dead(nil, "("); err == nil {
+	if _, err := Dead(root, nil, "("); err == nil {
 		t.Error("a broken expression was accepted")
+	}
+	gone := Unreached{"windows/amd64", []string{line("internal/a/gone.go", "f")}}
+	if _, err := Dead(root, []Unreached{gone, mac}, ""); err == nil {
+		t.Error("a file that is not there was accepted")
 	}
 }
 
@@ -148,7 +209,7 @@ func mature() (*Project, *Results, *Evidence, time.Time) {
 		Size:     Size{Files: 2, Functions: 5, Over: []Over{{"a/x.go f", Complexity, 30}}},
 		Coverage: map[string]Coverage{"a": {100, 90}, "b": {100, 95}, "c": {200, 115}, "tools": {900, 0}},
 		Profiles: []string{"mac"},
-		Mutation: map[string]*Mutation{"a": {Source: "1", Total: 300, Tried: 60, Killed: 48, Survived: []string{"x.go:1 f: not (`a`)"}}, "b": {Source: "2", Total: 10, Tried: 10, Killed: 8}},
+		Mutation: map[string]*Mutation{"a": {Source: "1", Total: 300, Tried: 150, Killed: 120, Survived: []string{"x.go:1 f: not (`a`)"}}, "b": {Source: "2", Total: 10, Tried: 10, Killed: 8}},
 		Sources:  map[string]string{"a": "1", "b": "2"},
 		Tests:    []string{"a TestCrash"},
 	}
@@ -209,9 +270,27 @@ func TestLevels(t *testing.T) {
 // The packages count by their number of mutants, not of those that were tried.
 func TestScoreIsWeighted(t *testing.T) {
 	p, r, _, _ := mature()
-	r.Mutation["a"].Killed, r.Mutation["b"].Killed = 60, 0
+	r.Mutation["a"].Killed, r.Mutation["b"].Killed = 150, 0
 	if got, missing := Score(p, r); got < 96.7 || got > 96.8 || missing != nil {
 		t.Errorf("got %v, %v", got, missing)
+	}
+}
+
+// A result of a few mutants, tried with -n, says too little.
+func TestTooFewMutants(t *testing.T) {
+	for _, c := range []struct {
+		total, tried int
+		missing      bool
+	}{{300, 150, false}, {300, 149, true}, {10, 10, false}, {10, 9, true}, {10, 0, true}, {0, 0, false}} {
+		p, r, _, _ := mature()
+		r.Mutation["b"].Total, r.Mutation["b"].Tried, r.Mutation["b"].Killed = c.total, c.tried, c.tried
+		if _, missing := Score(p, r); slices.Contains(missing, "b") != c.missing {
+			t.Errorf("%d of %d: missing %v", c.tried, c.total, missing)
+		}
+		noticed, _ := mutationCells(r.Mutation["b"], "2")
+		if few := strings.Contains(noticed, "too few tried") || noticed == "none tried"; few != c.missing {
+			t.Errorf("%d of %d: %s", c.tried, c.total, noticed)
+		}
 	}
 }
 
@@ -225,7 +304,7 @@ func TestReport(t *testing.T) {
 	text := Report("demo", p, r, e, today)
 	for _, want := range []string{
 		"**Level 0 (below Clean).**", "| 2 | Functions over 100 lines | 0 without a reason | 2 | **open** |",
-		"0, and 1 with a reason", "| `a` | 90.0 % | 80 % | 60 of 300 |", "80 %, out of date",
+		"0, and 1 with a reason", "| `a` | 90.0 % | 80 % | 150 of 300 |", "80 %, out of date",
 		"| `b/x.go h` | 140 lines |\n| `b/x.go g` | 130 lines |", "- `b/x.go i` (lines)", "`a TestCrash` does not exist",
 		"n/a: writes nothing", `a\|b`, "- `x.go:1 f: not ('a')`", "| 2026-01-01 | first | 3 | R-1 |",
 	} {
@@ -320,6 +399,33 @@ func f(a, b int, ok bool) (int, error) {
 	}
 	if _, err := in.File("p.go", []byte("package")); err == nil {
 		t.Error("a broken file was accepted")
+	}
+}
+
+// Variables of the package are changed too, and so are the functions in them.
+func TestInstrumentVariables(t *testing.T) {
+	src := "package p\n\nvar big = size > 3\n\nvar table = map[string]func(int) error{\n\t\"a\": func(n int) error {\n\t\tif n < 1 {\n\t\t\treturn errSmall\n\t\t}\n\t\treturn nil\n\t},\n}\n"
+	var in Instrumenter
+	out, err := in.File("p.go", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parser.ParseFile(token.NewFileSet(), "p.go", out, 0); err != nil {
+		t.Fatalf("%v in\n%s", err, out)
+	}
+	var got []string
+	for _, m := range in.Mutants {
+		got = append(got, m.String())
+	}
+	want := []string{
+		"p.go:3 big: size > 3 with >=",
+		"p.go:3 big: not (size > 3)",
+		"p.go:7 table: n < 1 with <=",
+		"p.go:7 table: not (n < 1)",
+		"p.go:8 table: return nil for the error errSmall",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got\n%s", strings.Join(got, "\n"))
 	}
 }
 

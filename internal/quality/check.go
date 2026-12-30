@@ -241,19 +241,19 @@ func (r *repo) tools() (map[string][]string, error) {
 	wg.Wait()
 
 	out := map[string][]string{}
-	var dead [][]string
+	var dead []measure.Unreached
 	for _, j := range jobs {
 		if j.err != nil {
 			return nil, j.err
 		}
 		if j.name == "deadcode" {
-			dead = append(dead, j.findings)
+			dead = append(dead, measure.Unreached{System: j.target, Lines: j.findings})
 			continue
 		}
 		out[j.name] = append(append([]string{}, out[j.name]...), j.findings...)
 	}
 	var err error
-	out["deadcode"], err = measure.Dead(dead, r.project.DeadcodeAllowed)
+	out["deadcode"], err = measure.Dead(r.root, dead, r.project.DeadcodeAllowed)
 	return out, err
 }
 
@@ -352,6 +352,11 @@ func (r *repo) coverage(others map[string]string) error {
 		f.Close()
 		if err != nil {
 			return fmt.Errorf("%s: %w", file, err)
+		}
+	}
+	for _, file := range all.Files(r.module) {
+		if _, err := os.Stat(filepath.Join(r.root, filepath.FromSlash(file))); err != nil {
+			return fmt.Errorf("a coverage profile is from another state of the code: %w", err)
 		}
 	}
 	r.results.Coverage = all.Packages(r.module)

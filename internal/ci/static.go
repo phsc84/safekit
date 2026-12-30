@@ -121,17 +121,18 @@ func (r *runner) together(tasks []*task) {
 
 // deadcode judges what the runs of deadcode found: functions nothing calls,
 // tests included, and, if the project wants it, functions of the program that
-// only tests call. A function counts when it is unreachable on every system.
+// only tests call. A function counts when it is unreachable on every system its
+// file is built for.
 func (r *runner) deadcode(with, without []*task) bool {
 	find := func(tasks []*task) ([]string, error) {
-		var systems [][]string
+		var systems []measure.Unreached
 		for _, t := range tasks {
 			if t.err != nil {
 				return nil, errors.New("deadcode did not run through")
 			}
-			systems = append(systems, check.Lines(t.out))
+			systems = append(systems, measure.Unreached{System: t.target, Lines: check.Lines(t.out)})
 		}
-		return measure.Dead(systems, r.project.DeadcodeAllowed)
+		return measure.Dead(r.root, systems, r.project.DeadcodeAllowed)
 	}
 	unreached, err1 := find(with)
 	calledByTests, err2 := find(without)

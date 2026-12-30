@@ -120,14 +120,17 @@ func coverage(p *Project, r *Results) []Condition {
 	return []Condition{all, critical}
 }
 
+func (m *Mutation) tooFew() bool { return m.Tried < min(MutantsTried, m.Total) }
+
 // Score is the share of mutants the tests noticed, in percent. Each package
 // counts by its number of mutants, whatever share of them was tried. missing
-// are the critical packages without a current result.
+// are the critical packages without a current result, or with one of fewer
+// mutants than MutantsTried asks for.
 func Score(p *Project, r *Results) (percent float64, missing []string) {
 	var sum, weight float64
 	for _, pkg := range p.Critical {
 		m := r.Mutation[pkg]
-		if m == nil || m.Error != "" || m.Source != r.Sources[pkg] {
+		if m == nil || m.Error != "" || m.Source != r.Sources[pkg] || m.tooFew() {
 			missing = append(missing, pkg)
 		}
 		if m == nil || m.Tried == 0 {

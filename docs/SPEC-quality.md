@@ -47,10 +47,10 @@ The numbers are the same for all projects. They are constants in the shared modu
 
 What the words mean:
 
-- **Complexity:** 1, and 1 more for each `if`, `for`, `case`, `&&` and `||`. It is about the number of ways through a function.
+- **Complexity:** 1, and 1 more for each `if`, `for`, `case`, `&&` and `||`. It is about the number of ways through a function. A function in the value of a package variable counts too, under the name of the variable; of several there, the largest.
 - **Critical package:** it can lose, overwrite or expose data of the user. The list is in `project.json`.
-- **Coverage:** counts only the package's own tests. Code only the tests or tools use is left out of the total.
-- **Dead code:** a function that is unreachable on every system, tests included.
+- **Coverage:** counts only the package's own tests. A profile from another system (`-profile`) must be from the same state of the code, or `check` stops. Code only the tests or tools use is left out of the total.
+- **Dead code:** a function that is unreachable on every system its file is built for, tests included.
 - **Serious defect:** data is lost or damaged, private data is exposed, or a result is wrong and nobody is told. Whether the defect was ever seen in practice does not matter.
 - **Full review:** all critical packages are read with the checklist of SPEC-refactoring. A round about something else does not count.
 - **Missing drive:** the drive or folder goes away while the operation runs, or between two of its steps.
@@ -86,7 +86,7 @@ Coverage says that a line ran, not that a test would notice if it were wrong. So
 The changes: a limit moved by one (`<` for `<=`), a condition turned around, `&&` for `||`, `++` for `--`, a call or an assignment left out, no error returned where there was one.
 
 - All mutants of a package are compiled into one test program and switched on one at a time. No file of the project is changed.
-- Up to 150 mutants per package are tried. Which ones depends only on the code of the package and its tests: the same state gives the same choice, and any change gives a new one. Otherwise tests written for the mutants of one choice would raise the number without saying anything about the others. A package counts by its number of mutants.
+- Up to 150 mutants per package are tried. Which ones depends only on the code of the package and its tests: the same state gives the same choice, and any change gives a new one. Otherwise tests written for the mutants of one choice would raise the number without saying anything about the others. A package counts by its number of mutants. A result of fewer (`-n`) counts as missing.
 - Each mutant runs only the tests that reach it. One that no test reaches counts as not noticed.
 - Each test must pass alone without a mutant, before and after the run, also several at once. Otherwise the package has no result.
 - A result belongs to one state of a package. If a Go file in it changes, tests and their `testdata` included, the result is out of date.
