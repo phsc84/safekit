@@ -36,7 +36,8 @@ type Panel struct {
 	// OnNotify receives WM_NOTIFY of controls other than links.
 	OnNotify func(hdr *win32.NMHdr) uintptr
 	// OnScroll is called when the user scrolled a panel that SetScroll made
-	// scrollable; the owner lays its children out at ScrollOffset.
+	// scrollable; the owner lays its children out at ScrollOffset. They are
+	// there already, moved with the page: one that stays there is not painted.
 	OnScroll func()
 	content  int32 // height of the content in pixels, 0 when not scrolling
 	offset   int32
@@ -318,13 +319,17 @@ func (p *Panel) ScrollTo(offset int32) {
 	if offset == p.offset {
 		return
 	}
+	by := p.offset - offset
 	p.offset = offset
 	win32.SetVScroll(p.hwnd, p.content, view, offset)
 	if p.OnScroll != nil {
+		// Moved one by one, the children copy each other's old pixels, and
+		// painting them all anew flickers. So the page moves as a whole, with
+		// what it shows, and only the strip that comes into view is painted.
+		win32.UpdateAll(p.hwnd) // or what waits to be painted moves unpainted
+		win32.ScrollContent(p.hwnd, by)
 		p.OnScroll()
-		// Moving the children copies their old pixels; small steps left
-		// parts of them painted over each other. Paint everything anew.
-		win32.RedrawAll(p.hwnd)
+		win32.UpdateAll(p.hwnd)
 	}
 }
 
