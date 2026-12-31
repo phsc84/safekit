@@ -1,6 +1,6 @@
 {
-  "commit": "ee3346f",
-  "date": "2026-12-30",
+  "commit": "0033cd4",
+  "date": "2026-12-31",
   "checks": {
     "deadcode": [],
     "gofmt": [],
@@ -11,7 +11,7 @@
   },
   "size": {
     "files": 102,
-    "functions": 787,
+    "functions": 789,
     "over": [
       {
         "name": "widget/tiles.go TileView.message",
@@ -84,11 +84,11 @@
       "reached": 206
     },
     "widget": {
-      "statements": 2243,
-      "reached": 2196
+      "statements": 2246,
+      "reached": 2199
     },
     "win32": {
-      "statements": 931,
+      "statements": 935,
       "reached": 168
     }
   },
@@ -233,32 +233,34 @@
       ]
     },
     "widget": {
-      "source": "aae8385b53e9d912",
-      "total": 1901,
+      "source": "21d177dd07186847",
+      "total": 1903,
       "tried": 150,
-      "killed": 129,
+      "killed": 127,
       "survived": [
-        "button.go:54 paintButtonBuffered: not (r.Width() <= 0)",
-        "button.go:63 paintButtonBuffered: without paintButton(t, hwnd, mem, r, back, primary)",
-        "editorchange.go:104 matchMiddle: d <= limit with <",
-        "editorchange.go:127 wayBack: d >= 0 with >",
-        "editorview.go:185 editorView.spans: without back = append(back, win32.ColorSpan{From: at, To: from, Color: win3...",
+        "bitmap.go:101 Fit: r.Height() <= 0 with <",
+        "bitmap.go:33 NewBitmap: without draw.Draw(rgba, rgba.Bounds(), img, r.Min, draw.Over)",
+        "bitmap.go:64 Bitmap.Draw: b.turned[q] == 0 && b.img != nil with ||",
+        "editorfind.go:95 TextEditor.showCount: not (win32.Focus() == h)",
         "editorview.go:263 editorView.tip: without v.read()",
-        "expander.go:120 Expander.message: without e.keyboard = false",
-        "expander.go:127 Expander.message: without win32.TrackMouseLeave(hwnd)",
-        "fonts.go:62 Fonts.Close: without f.handles[i] = 0",
-        "panel.go:247 Panel.message: not (p.brush != 0)",
-        "panel.go:419 Panel.SetBack: without p.brush = 0",
+        "editorview.go:60 newEditorView: without c.tipFunc = v.tip",
+        "link.go:104 paintWith: without buffered(hdc, win32.ClientRect(h), paint)",
+        "pages.go:62 Pictures.Free: without p.pages = nil",
+        "panel.go:176 Panel.Destroy: without win32.DeleteObject(p.brush) (no test gets there)",
+        "panel.go:214 Panel.message: c != nil && c.color != 0 with ||",
+        "panel.go:264 Panel.notify: c != nil && c.link && (hdr.Code == win32.NM_CLICK || hdr.Code == wi... with ||",
         "sidebar.go:161 Sidebar.end: i >= 0 && i < len(s.items) with ||",
         "splitter.go:59 Splitter.message: without pt = win32.ScreenToClient(win32.Parent(hwnd), pt)",
-        "syntax.go:97 scanner.literal: n > 0 && n <= longest with ||",
-        "texteditor.go:137 TextEditor.Restyle: without e.panel.Restyle()",
-        "tilenav.go:104 dropIndex: at(i+1).top > r.top+1 with >=",
-        "tiles.go:304 TileView.message: not (at.Y < near) (no test gets there)",
-        "tiles.go:327 TileView.message: without v.hover = -1",
-        "tiles.go:98 TileView.Visible: r.Height() <= 0 with <",
-        "window.go:109 wndProc: not (creating != nil)",
-        "window.go:170 roundRect: without win32.SelectObject(hdc, oldPen)"
+        "texteditor.go:112 NewTextEditor: h.HwndFrom == e.field && h.Code == win32.EN_SELCHANGE with ||",
+        "tilenav.go:101 dropIndex: x < (r.left+r.right)/2 with <=",
+        "tilenav.go:81 tileState.move: m == moveDown && to >= s.n with ||",
+        "tiles.go:163 TileView.At: i < to with <=",
+        "tiles.go:194 TileView.apply: without v.OnSelect(s.selected())",
+        "tiles.go:229 TileView.message: wparam == win32.VK_SPACE && ctrl with ||",
+        "tiles.go:290 TileView.message: not (v.hover < 0)",
+        "tiles.go:317 TileView.message: i >= 0 with >",
+        "tiles.go:353 TileView.stopDrag: without win32.KillTimer(v.hwnd, tileTimer)",
+        "window.go:141 paintBuffered: r.Height() <= 0 with <"
       ]
     }
   },
@@ -269,7 +271,7 @@
     "internal/measure": "e28e893540b54459",
     "internal/quality": "963b25359d61d66a",
     "internal/secret": "a2ac4f97f2b3c4cc",
-    "widget": "aae8385b53e9d912"
+    "widget": "21d177dd07186847"
   },
   "tests": []
 }

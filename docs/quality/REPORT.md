@@ -2,7 +2,7 @@
 
 Written by `go tool quality` from the files beside it; do not edit it. [SPEC-quality.md](../SPEC-quality.md) says what the measures and levels mean.
 
-**Level 3 (Proven).** The goal is level 3. Measured 2026-12-30 at `ee3346f`.
+**Level 3 (Proven).** The goal is level 3. Measured 2026-12-31 at `0033cd4`.
 
 ## Conditions
 
@@ -18,9 +18,9 @@ Written by `go tool quality` from the files beside it; do not edit it. [SPEC-qua
 | 2 | Functions with a complexity over 20 | 0 without a reason | 0, and 2 with a reason | met |
 | 2 | Functions over 100 lines | 0 without a reason | 0, and 1 with a reason | met |
 | 2 | Files over 500 lines | 0 without a reason | 0 | met |
-| 2 | Test coverage of the program | 75 % | 83.4 % | met |
+| 2 | Test coverage of the program | 75 % | 83.3 % | met |
 | 2 | Critical packages with 90 % coverage | all | 7 of 7 | met |
-| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 87.9 % | met |
+| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 87.2 % | met |
 | 3 | Failures with a test, for each operation that changes files | all | no such operation, with a reason | met |
 | 3 | Serious defects in the last full review | 0 | 0 (2026-12-30) | met |
 | 4 | Full reviews in a row without a serious defect | 2 | 1 | **open** |
@@ -39,11 +39,11 @@ Only a package's own tests count. A mutant is a deliberate bug.
 | `internal/measure` | 96.8 % | 95 % | 150 of 443 |
 | `internal/quality` | 91.8 % | 89 % | 150 of 422 |
 | `internal/secret` | 94.7 % | 84 % | 120 of 120 |
-| `widget` | 97.9 % | 86 % | 150 of 1901 |
+| `widget` | 97.9 % | 85 % | 150 of 1903 |
 
 ## Above a size limit, without a reason
 
-Measured: 102 files, 787 functions.
+Measured: 102 files, 789 functions.
 
 None.
 
@@ -192,28 +192,30 @@ After each of these changes all tests of the package still passed. Some change n
 
 </details>
 
-<details><summary>widget: 21</summary>
+<details><summary>widget: 23</summary>
 
-- `button.go:54 paintButtonBuffered: not (r.Width() <= 0)`
-- `button.go:63 paintButtonBuffered: without paintButton(t, hwnd, mem, r, back, primary)`
-- `editorchange.go:104 matchMiddle: d <= limit with <`
-- `editorchange.go:127 wayBack: d >= 0 with >`
-- `editorview.go:185 editorView.spans: without back = append(back, win32.ColorSpan{From: at, To: from, Color: win3...`
+- `bitmap.go:101 Fit: r.Height() <= 0 with <`
+- `bitmap.go:33 NewBitmap: without draw.Draw(rgba, rgba.Bounds(), img, r.Min, draw.Over)`
+- `bitmap.go:64 Bitmap.Draw: b.turned[q] == 0 && b.img != nil with ||`
+- `editorfind.go:95 TextEditor.showCount: not (win32.Focus() == h)`
 - `editorview.go:263 editorView.tip: without v.read()`
-- `expander.go:120 Expander.message: without e.keyboard = false`
-- `expander.go:127 Expander.message: without win32.TrackMouseLeave(hwnd)`
-- `fonts.go:62 Fonts.Close: without f.handles[i] = 0`
-- `panel.go:247 Panel.message: not (p.brush != 0)`
-- `panel.go:419 Panel.SetBack: without p.brush = 0`
+- `editorview.go:60 newEditorView: without c.tipFunc = v.tip`
+- `link.go:104 paintWith: without buffered(hdc, win32.ClientRect(h), paint)`
+- `pages.go:62 Pictures.Free: without p.pages = nil`
+- `panel.go:176 Panel.Destroy: without win32.DeleteObject(p.brush) (no test gets there)`
+- `panel.go:214 Panel.message: c != nil && c.color != 0 with ||`
+- `panel.go:264 Panel.notify: c != nil && c.link && (hdr.Code == win32.NM_CLICK || hdr.Code == wi... with ||`
 - `sidebar.go:161 Sidebar.end: i >= 0 && i < len(s.items) with ||`
 - `splitter.go:59 Splitter.message: without pt = win32.ScreenToClient(win32.Parent(hwnd), pt)`
-- `syntax.go:97 scanner.literal: n > 0 && n <= longest with ||`
-- `texteditor.go:137 TextEditor.Restyle: without e.panel.Restyle()`
-- `tilenav.go:104 dropIndex: at(i+1).top > r.top+1 with >=`
-- `tiles.go:304 TileView.message: not (at.Y < near) (no test gets there)`
-- `tiles.go:327 TileView.message: without v.hover = -1`
-- `tiles.go:98 TileView.Visible: r.Height() <= 0 with <`
-- `window.go:109 wndProc: not (creating != nil)`
-- `window.go:170 roundRect: without win32.SelectObject(hdc, oldPen)`
+- `texteditor.go:112 NewTextEditor: h.HwndFrom == e.field && h.Code == win32.EN_SELCHANGE with ||`
+- `tilenav.go:101 dropIndex: x < (r.left+r.right)/2 with <=`
+- `tilenav.go:81 tileState.move: m == moveDown && to >= s.n with ||`
+- `tiles.go:163 TileView.At: i < to with <=`
+- `tiles.go:194 TileView.apply: without v.OnSelect(s.selected())`
+- `tiles.go:229 TileView.message: wparam == win32.VK_SPACE && ctrl with ||`
+- `tiles.go:290 TileView.message: not (v.hover < 0)`
+- `tiles.go:317 TileView.message: i >= 0 with >`
+- `tiles.go:353 TileView.stopDrag: without win32.KillTimer(v.hwnd, tileTimer)`
+- `window.go:141 paintBuffered: r.Height() <= 0 with <`
 
 </details>

@@ -9,6 +9,7 @@ import "unsafe"
 var (
 	procSetScrollInfo = user32.NewProc("SetScrollInfo")
 	procGetScrollInfo = user32.NewProc("GetScrollInfo")
+	procScrollWindow  = user32.NewProc("ScrollWindowEx")
 )
 
 // Scrolling.
@@ -44,6 +45,13 @@ func SetVScroll(hwnd HWND, total, page, pos int32) {
 	si := scrollInfo{Mask: sifRange | sifPage | sifPos, Max: max(total-1, 0), Page: uint32(max(page, 0)), Pos: pos}
 	si.Size = uint32(unsafe.Sizeof(si))
 	procSetScrollInfo.Call(uintptr(hwnd), SB_VERT, uintptr(unsafe.Pointer(&si)), 1)
+}
+
+// ScrollContent moves everything in hwnd by dy pixels at once, its child windows with what they show, and
+// marks the strip that comes into view for repainting.
+func ScrollContent(hwnd HWND, dy int32) {
+	const flags = 0x0001 | 0x0002 | 0x0004 // SW_SCROLLCHILDREN|SW_INVALIDATE|SW_ERASE
+	procScrollWindow.Call(uintptr(hwnd), 0, uintptr(dy), 0, 0, 0, 0, flags)
 }
 
 // VScrollTrack returns the position of the vertical scroll box while it is

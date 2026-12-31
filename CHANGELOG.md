@@ -4,6 +4,11 @@ What a program that uses safekit notices, per version. Internal changes are not 
 
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0 on, a change that breaks a program raises the first number.
 
+## [1.0.1] - 2026-12-31
+
+### Fixed
+- A page that scrolls (`Panel.SetScroll`) flickered, the more controls it had the more. It now moves as a whole, and only the strip that comes into view is painted. `OnScroll` still lays the children out; a program that repaints the whole panel there itself keeps the flicker.
+
 ## [1.0.0] - 2026-12-30
 
 The first version at quality level 3 ([docs/quality/REPORT.md](docs/quality/REPORT.md)): the last of twelve full reviews found no serious defect.
