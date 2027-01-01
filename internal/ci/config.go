@@ -41,7 +41,8 @@ type ownStep struct {
 	Name string `json:"name"`
 	// Run is the command; {out} stands for the folder of the job.
 	Run []string `json:"run"`
-	// Desktop says that it takes over mouse and keyboard.
+	// Desktop says that it opens windows, which the user's mouse and keyboard
+	// can disturb: on a PC, the runner warns first.
 	Desktop bool `json:"desktop,omitempty"`
 }
 

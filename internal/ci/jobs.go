@@ -235,7 +235,7 @@ func (r *runner) ownSteps(job string) {
 			continue
 		}
 		if s.Desktop && !r.hosted {
-			fmt.Printf("\nThe step %q takes over mouse and keyboard. Starting in 5 s, Ctrl+C to cancel.\n", s.Name)
+			fmt.Printf("\nThe step %q opens windows on this desktop. Leave mouse and keyboard alone until it ends. Starting in 5 s, Ctrl+C to cancel.\n", s.Name)
 			time.Sleep(5 * time.Second)
 		}
 		var args []string
