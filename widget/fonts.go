@@ -3,6 +3,9 @@
 package widget
 
 import (
+	"crypto/sha256"
+	"sync"
+
 	"github.com/phsc84/safekit/win32"
 
 	"golang.org/x/sys/windows"
@@ -23,7 +26,25 @@ type Fonts struct {
 	// Glyphs is set when the icon font is installed; without it, icons are
 	// drawn as text markers.
 	Glyphs bool
+
+	mu    sync.Mutex
+	sizes map[sizeKey]size
 }
+
+// sizeKey is a text in a style, and the width it wraps at or noWrap. The text is a hash, because a measured text
+// can be a secret, which must not stay in memory for it.
+type sizeKey struct {
+	text  [sha256.Size]byte
+	style TextStyle
+	width int32
+}
+
+type size struct{ w, h int32 }
+
+const (
+	noWrap   = -1 << 31
+	maxSizes = 4096 // then the memory starts again
+)
 
 // NewFonts creates the fonts for scale s.
 func NewFonts(s Scale) (*Fonts, error) {
@@ -56,6 +77,9 @@ func (f *Fonts) Get(style TextStyle) windows.Handle { return f.handles[style] }
 
 // Close deletes the fonts.
 func (f *Fonts) Close() {
+	f.mu.Lock()
+	f.sizes = nil
+	f.mu.Unlock()
 	for i, h := range f.handles {
 		if h != 0 {
 			win32.DeleteObject(h)
@@ -84,21 +108,40 @@ func (f *Fonts) GlyphText(g Glyph) string {
 
 // Measure returns the size in pixels that text needs in style.
 func (f *Fonts) Measure(text string, style TextStyle) (w, h int32) {
-	hdc := win32.GetDC(0)
-	defer win32.ReleaseDC(0, hdc)
-	old := win32.SelectFont(hdc, f.handles[style])
-	defer win32.SelectFont(hdc, old)
-	r := win32.DrawText(hdc, text, win32.Rect{}, win32.DT_CALCRECT|win32.DT_SINGLELINE|win32.DT_NOPREFIX)
-	return r.Width(), r.Height()
+	return f.measure(text, style, noWrap, win32.Rect{}, win32.DT_SINGLELINE)
 }
 
 // MeasureWrapped returns the height in pixels that text needs in style when
 // it wraps within width pixels as in a Paragraph.
 func (f *Fonts) MeasureWrapped(text string, style TextStyle, width int32) int32 {
+	_, h := f.measure(text, style, width, win32.Rect{Right: width}, win32.DT_WORDBREAK|win32.DT_EDITCONTROL|win32.DT_EXPANDTABS)
+	return h
+}
+
+// measure asks Windows once for each text, style and width: the fonts never change, so neither does the answer,
+// and the layout of a page asks for the same text many times.
+func (f *Fonts) measure(text string, style TextStyle, width int32, r win32.Rect, flags uint32) (w, h int32) {
+	key := sizeKey{sha256.Sum256([]byte(text)), style, width}
+	f.mu.Lock()
+	known, ok := f.sizes[key]
+	f.mu.Unlock()
+	if ok {
+		return known.w, known.h
+	}
 	hdc := win32.GetDC(0)
 	defer win32.ReleaseDC(0, hdc)
 	old := win32.SelectFont(hdc, f.handles[style])
 	defer win32.SelectFont(hdc, old)
-	r := win32.DrawText(hdc, text, win32.Rect{Right: width}, win32.DT_CALCRECT|win32.DT_WORDBREAK|win32.DT_EDITCONTROL|win32.DT_EXPANDTABS|win32.DT_NOPREFIX)
-	return r.Height()
+	r = win32.DrawText(hdc, text, r, flags|win32.DT_CALCRECT|win32.DT_NOPREFIX)
+	w, h = r.Width(), r.Height()
+	if h <= 0 {
+		return w, h // no text, or Windows failed this time
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.sizes == nil || len(f.sizes) >= maxSizes {
+		f.sizes = map[sizeKey]size{}
+	}
+	f.sizes[key] = size{w, h}
+	return w, h
 }

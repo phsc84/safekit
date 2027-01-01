@@ -4,6 +4,14 @@ What a program that uses safekit notices, per version. Internal changes are not 
 
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0 on, a change that breaks a program raises the first number.
 
+## [1.1.0] - 2027-01-01
+
+### Added
+- `widget.Cover` keeps the old page in front of the user while a program makes a page anew, so the change is seen in one go instead of as flicker: `NewCover` before the first control goes, `Lift` at the end. `win32` has what it needs: `SetLayeredPicture`, `ShowInFrontOf`, `WaitForScreen`.
+
+### Changed
+- `Fonts.Measure` and `Fonts.MeasureWrapped` remember the sizes until `Close`, so a page whose layout asks for the same text many times is laid out faster. They keep a hash, not the text.
+
 ## [1.0.1] - 2026-12-31
 
 ### Fixed
