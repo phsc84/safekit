@@ -1,6 +1,6 @@
 {
-  "commit": "0033cd4",
-  "date": "2026-12-31",
+  "commit": "3ecbe04",
+  "date": "2027-01-01",
   "checks": {
     "deadcode": [],
     "gofmt": [],
@@ -10,8 +10,8 @@
     "vet": []
   },
   "size": {
-    "files": 102,
-    "functions": 789,
+    "files": 104,
+    "functions": 797,
     "over": [
       {
         "name": "widget/tiles.go TileView.message",
@@ -84,11 +84,11 @@
       "reached": 206
     },
     "widget": {
-      "statements": 2246,
-      "reached": 2199
+      "statements": 2294,
+      "reached": 2244
     },
     "win32": {
-      "statements": 935,
+      "statements": 944,
       "reached": 168
     }
   },
@@ -233,34 +233,44 @@
       ]
     },
     "widget": {
-      "source": "21d177dd07186847",
-      "total": 1903,
+      "source": "5bd22c3708fce211",
+      "total": 1939,
       "tried": 150,
-      "killed": 127,
+      "killed": 117,
       "survived": [
-        "bitmap.go:101 Fit: r.Height() <= 0 with <",
-        "bitmap.go:33 NewBitmap: without draw.Draw(rgba, rgba.Bounds(), img, r.Min, draw.Over)",
+        "bitmap.go:101 Fit: r.Width() <= 0 with <",
         "bitmap.go:64 Bitmap.Draw: b.turned[q] == 0 && b.img != nil with ||",
-        "editorfind.go:95 TextEditor.showCount: not (win32.Focus() == h)",
-        "editorview.go:263 editorView.tip: without v.read()",
-        "editorview.go:60 newEditorView: without c.tipFunc = v.tip",
-        "link.go:104 paintWith: without buffered(hdc, win32.ClientRect(h), paint)",
-        "pages.go:62 Pictures.Free: without p.pages = nil",
-        "panel.go:176 Panel.Destroy: without win32.DeleteObject(p.brush) (no test gets there)",
-        "panel.go:214 Panel.message: c != nil && c.color != 0 with ||",
-        "panel.go:264 Panel.notify: c != nil && c.link && (hdr.Code == win32.NM_CLICK || hdr.Code == wi... with ||",
-        "sidebar.go:161 Sidebar.end: i >= 0 && i < len(s.items) with ||",
-        "splitter.go:59 Splitter.message: without pt = win32.ScreenToClient(win32.Parent(hwnd), pt)",
-        "texteditor.go:112 NewTextEditor: h.HwndFrom == e.field && h.Code == win32.EN_SELCHANGE with ||",
-        "tilenav.go:101 dropIndex: x < (r.left+r.right)/2 with <=",
-        "tilenav.go:81 tileState.move: m == moveDown && to >= s.n with ||",
-        "tiles.go:163 TileView.At: i < to with <=",
-        "tiles.go:194 TileView.apply: without v.OnSelect(s.selected())",
-        "tiles.go:229 TileView.message: wparam == win32.VK_SPACE && ctrl with ||",
-        "tiles.go:290 TileView.message: not (v.hover < 0)",
-        "tiles.go:317 TileView.message: i >= 0 with >",
-        "tiles.go:353 TileView.stopDrag: without win32.KillTimer(v.hwnd, tileTimer)",
-        "window.go:141 paintBuffered: r.Height() <= 0 with <"
+        "editorchange.go:142 wayBack: i > 0 with >=",
+        "editorchange.go:142 wayBack: j > 0 with >=",
+        "editorfind.go:44 TextEditor.findCommand: not (code == win32.EN_CHANGE)",
+        "editorfind.go:70 TextEditor.Search: without e.showCount()",
+        "editorview.go:106 editorView.changed: without win32.Invalidate(v.hwnd)",
+        "editorview.go:144 editorView.color: seen.from >= v.colored.from with >",
+        "editorview.go:170 editorView.spans: v.tokens[t].to > to with >=",
+        "editorview.go:184 editorView.spans: not (from > at)",
+        "fonts.go:57 NewFonts: without lf.Weight = weightSemibold",
+        "link.go:213 Panel.Progress: without win32.SetAccessibleName(h, name)",
+        "link.go:58 buttonText: not (win32.SendMessage(h, win32.WM_QUERYUISTATE, 0, 0)&win32.UISF_HIDEAC...)",
+        "pages.go:148 PageView.scrollTo: without win32.Invalidate(v.hwnd)",
+        "pages.go:305 PageView.key: without v.scrollBy(line, 0)",
+        "panel.go:166 Panel.Restyle: without win32.SetFont(c.hwnd, p.theme.Fonts.Get(c.style))",
+        "panel.go:194 Panel.backBrush: not (p.brush == 0)",
+        "panel.go:248 Panel.message: not (p.brush != 0)",
+        "panel.go:349 Panel.scrollBy: without p.ScrollTo(win32.VScrollTrack(p.hwnd)) (no test gets there)",
+        "panel.go:365 Panel.Tip: not (text != \"\")",
+        "splitter.go:49 Splitter.message: without win32.SetSizeNSCursor() (no test gets there)",
+        "syntax.go:299 scanner.block: end > from with >=",
+        "texteditor.go:100 NewTextEditor: e.findCommand(id, code) || code != win32.EN_CHANGE || e.setting || ... with &&",
+        "texteditor.go:228 TextEditor.GoTo: without win32.SetFocus(e.field)",
+        "tiles.go:155 TileView.reveal: r.Bottom+v.gap() > view with >=",
+        "tiles.go:207 TileView.message: m != nil && m.Message == win32.WM_KEYDOWN with ||",
+        "tiles.go:224 TileView.message: without s.sel = map[int]bool{}",
+        "tiles.go:348 TileView.aim: without win32.Invalidate(v.hwnd)",
+        "tiles_paint.go:20 TileView.paint: v.drag && v.target >= 0 with ||",
+        "trail.go:181 ProgressBar.Set: without win32.SendMessage(p.hwnd, win32.PBM_SETMARQUEE, 1, 30)",
+        "wheel.go:32 wheel.turn: without per = max(len(lines)-1, 1) (no test gets there)",
+        "window.go:126 wndProc: without delete(controls, hwnd)",
+        "window.go:97 create: without creating = c"
       ]
     }
   },
@@ -271,7 +281,7 @@
     "internal/measure": "e28e893540b54459",
     "internal/quality": "963b25359d61d66a",
     "internal/secret": "a2ac4f97f2b3c4cc",
-    "widget": "21d177dd07186847"
+    "widget": "5bd22c3708fce211"
   },
   "tests": []
 }

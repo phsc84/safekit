@@ -361,7 +361,12 @@ func TestPaintingLeavesNothingBehind(t *testing.T) {
 	s := must[*Sidebar](t)(NewSidebar(th, host, 0, SidebarLayout{Row: 34}, []SidebarItem{{Text: "Start"}}))
 	painted("sidebar", s.HWND())
 	leaves("fonts", func() { must[*Fonts](t)(NewFonts(96)).Close() })
-	leaves("measuring", func() { th.Fonts.Measure("Text", TextBody); th.Fonts.MeasureWrapped("Text", TextBody, 9) })
+	leaves("measuring", func() {
+		th.Fonts.sizes = nil
+		th.Fonts.Measure("Text", TextBody)
+		th.Fonts.MeasureWrapped("Text", TextBody, 9)
+	})
+	leaves("cover", func() { NewCover(host).Lift() })
 	leaves("bitmap", func() {
 		b := NewBitmap(twoColors(8, 4))
 		hdc := win32.GetDC(host)
