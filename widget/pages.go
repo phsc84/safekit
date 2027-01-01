@@ -5,6 +5,7 @@ package widget
 import (
 	"fmt"
 	"image"
+	"slices"
 
 	"github.com/phsc84/safekit/win32"
 
@@ -24,7 +25,17 @@ type picture struct {
 	w, h   int32
 	asked  bool
 	failed bool
+	marks  []Mark
 }
+
+// Mark frames a part of a page. The place is given in ten-thousandths of the width and the height of the page.
+type Mark struct {
+	Left, Top, Right, Bottom int32
+	Color                    Color
+}
+
+// markFull is the far edge of a page in the units of Mark.
+const markFull = 10000
 
 // NewPictures are n pages that are not loaded yet.
 func NewPictures(n int) *Pictures { return &Pictures{pages: make([]picture, n), zoom: 100} }
@@ -39,6 +50,14 @@ func (p *Pictures) Set(i int, img image.Image) {
 		pg.bmp, pg.w, pg.h = win32.NewBitmap(img)
 	}
 	pg.failed = pg.bmp == 0
+}
+
+// SetMarks frames these parts of page i, in place of those it had. They need the image: a page that is not there yet
+// shows them with it. PageView.Refresh draws them.
+func (p *Pictures) SetMarks(i int, marks []Mark) {
+	if i >= 0 && i < len(p.pages) {
+		p.pages[i].marks = slices.Clone(marks)
+	}
 }
 
 // Loaded returns how many pages are there.
@@ -235,6 +254,9 @@ func (v *PageView) paint(hdc uintptr, r win32.Rect) {
 		back := func(at, start, size, src int32) int32 { return start + int32(int64(at)*int64(size)/int64(src)) }
 		win32.DrawBitmap(hdc, p.bmp, win32.Rect{Left: back(from.Left, to.Left, to.Width(), p.w), Top: back(from.Top, to.Top, to.Height(), p.h),
 			Right: back(from.Right, to.Left, to.Width(), p.w), Bottom: back(from.Bottom, to.Top, to.Height(), p.h)}, from)
+		for _, m := range p.marks {
+			v.frame(hdc, to, m)
+		}
 	}
 	if n := len(rects); n > 1 {
 		label := fmt.Sprintf("%d / %d", v.current()+1, n)
@@ -249,6 +271,25 @@ func (v *PageView) paint(hdc uintptr, r win32.Rect) {
 			{Right: width, Bottom: r.Bottom}, {Left: r.Right - width, Right: r.Right, Bottom: r.Bottom}} {
 			fill(hdc, e, pal.Text)
 		}
+	}
+}
+
+// frame draws a mark around its part of the page that is drawn at r. The lines stand outside of the part, so they
+// don't cover what it holds.
+func (v *PageView) frame(hdc uintptr, r win32.Rect, m Mark) {
+	part := func(start, size, at int32) int32 {
+		return start + int32(int64(size)*int64(min(max(at, 0), markFull))/markFull)
+	}
+	line := max(v.theme.Scale.Px(2), 1)
+	in := win32.Rect{Left: part(r.Left, r.Width(), m.Left) - line, Top: part(r.Top, r.Height(), m.Top) - line,
+		Right: part(r.Left, r.Width(), m.Right) + line, Bottom: part(r.Top, r.Height(), m.Bottom) + line}
+	if in.Right-in.Left <= 2*line || in.Bottom-in.Top <= 2*line { // nothing to frame
+		return
+	}
+	for _, e := range []win32.Rect{{Left: in.Left - line, Top: in.Top - line, Right: in.Right + line, Bottom: in.Top},
+		{Left: in.Left - line, Top: in.Bottom, Right: in.Right + line, Bottom: in.Bottom + line},
+		{Left: in.Left - line, Top: in.Top, Right: in.Left, Bottom: in.Bottom}, {Left: in.Right, Top: in.Top, Right: in.Right + line, Bottom: in.Bottom}} {
+		fill(hdc, e, m.Color)
 	}
 }
 

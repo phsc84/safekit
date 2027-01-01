@@ -6,6 +6,11 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-01
+
+### Added
+- `Pictures.SetMarks` frames parts of a page in a `PageView`, for example where a value was found. The frames follow zoom and scrolling. `Palette.Mark1` to `Mark3` are three colors for them.
+
 ### Changed
 - The warning of `ci` before a step with `desktop` says what happens: the step opens windows, and mouse and keyboard should be left alone. It said that the step takes them over, which most don't.
 

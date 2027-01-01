@@ -32,6 +32,7 @@ func highContrast(c func(index int32) Color) Palette {
 		Key: text, String: text, Literal: text, Comment: text,
 		Unsaved: text, Saved: text,
 		Found: highlight, FoundText: c(win32.COLOR_HIGHLIGHTTEXT),
+		Mark1: Light.Mark1, Mark2: Light.Mark2, Mark3: Light.Mark3, // they lie on a page image, which keeps its colors too
 	}
 }
 
