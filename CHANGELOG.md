@@ -4,6 +4,11 @@ What a program that uses safekit notices, per version. Internal changes are not 
 
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0 on, a change that breaks a program raises the first number.
 
+## [Unreleased]
+
+### Changed
+- The warning of `ci` before a step with `desktop` says what happens: the step opens windows, and mouse and keyboard should be left alone. It said that the step takes them over, which most don't.
+
 ## [1.2.0] - 2027-01-01
 
 ### Added

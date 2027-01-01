@@ -28,7 +28,7 @@ From `docs/quality/project.json`: `targets` (the systems the static checks run f
 | `floors` | file of the coverage floors; without it, no floors |
 | `benchmarks` | runs every benchmark once |
 | `testOnly` | functions of the program that only tests call are a failure |
-| `steps` | the project's own checks: `job`, `name`, `run` (program and arguments; `{out}` is the folder of the job), `desktop` (it takes over mouse and keyboard) |
+| `steps` | the project's own checks: `job`, `name`, `run` (program and arguments; `{out}` is the folder of the job), `desktop` (it opens windows, so on a PC the runner warns 5 s before to leave mouse and keyboard alone) |
 
 ## 4. Command line
 
