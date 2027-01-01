@@ -2,7 +2,7 @@
 
 Written by `go tool quality` from the files beside it; do not edit it. [SPEC-quality.md](../SPEC-quality.md) says what the measures and levels mean.
 
-**Level 3 (Proven).** The goal is level 3. Measured 2027-01-01 at `55002e0`.
+**Level 3 (Proven).** The goal is level 3. Measured 2027-01-01 at `552dbab`.
 
 ## Conditions
 
@@ -18,9 +18,9 @@ Written by `go tool quality` from the files beside it; do not edit it. [SPEC-qua
 | 2 | Functions with a complexity over 20 | 0 without a reason | 0, and 2 with a reason | met |
 | 2 | Functions over 100 lines | 0 without a reason | 0, and 1 with a reason | met |
 | 2 | Files over 500 lines | 0 without a reason | 0 | met |
-| 2 | Test coverage of the program | 75 % | 83.3 % | met |
+| 2 | Test coverage of the program | 75 % | 83.4 % | met |
 | 2 | Critical packages with 90 % coverage | all | 7 of 7 | met |
-| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 88.3 % | met |
+| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 85.9 % | met |
 | 3 | Failures with a test, for each operation that changes files | all | no such operation, with a reason | met |
 | 3 | Serious defects in the last full review | 0 | 0 (2026-12-30) | met |
 | 4 | Full reviews in a row without a serious defect | 2 | 1 | **open** |
@@ -34,16 +34,16 @@ Only a package's own tests count. A mutant is a deliberate bug.
 | Package | Coverage | Mutants noticed | Tried |
 |---|---|---|---|
 | `internal/check` | 98.5 % | 88 % | 140 of 140 |
-| `internal/ci` | 96.6 % | 89 % | 150 of 246 |
+| `internal/ci` | 96.6 % | 93 % | 150 of 246 |
 | `internal/licences` | 96.5 % | 89 % | 132 of 132 |
 | `internal/measure` | 96.8 % | 95 % | 150 of 443 |
 | `internal/quality` | 91.8 % | 89 % | 150 of 422 |
 | `internal/secret` | 94.7 % | 84 % | 120 of 120 |
-| `widget` | 97.8 % | 87 % | 150 of 1969 |
+| `widget` | 97.9 % | 82 % | 150 of 1982 |
 
 ## Above a size limit, without a reason
 
-Measured: 104 files, 800 functions.
+Measured: 104 files, 802 functions.
 
 None.
 
@@ -94,24 +94,18 @@ After each of these changes all tests of the package still passed. Some change n
 
 </details>
 
-<details><summary>internal/ci: 16</summary>
+<details><summary>internal/ci: 10</summary>
 
-- `ci.go:38 Main: without fmt.Fprintln(os.Stderr, err)`
+- `ci.go:45 Main: without fmt.Println()`
 - `jobs.go:164 runner.fuzz: without r.fail("fuzz: list", "no fuzz target found")`
-- `jobs.go:177 runner.fuzz: without r.setup(err) (no test gets there)`
-- `jobs.go:192 runner.fuzz: without r.started(err)`
-- `jobs.go:237 runner.ownSteps: s.Desktop && !r.hosted with ||`
+- `jobs.go:72 runner.goTest: without r.setup(err) (no test gets there)`
 - `jobs.go:77 runner.goTest: without r.started(err) (no test gets there)`
-- `jobs.go:83 runner.goTest: without io.Copy(io.Discard, pipe)`
-- `jobs.go:86 runner.goTest: without r.started(waitErr)`
-- `jobs.go:93 runner.goTest: waitErr == nil && len(run.Failures) == 0 with ||`
 - `runner.go:106 runner.job: without res.Duration = time.Since(start)`
 - `runner.go:136 runner.newJobDir: return nil for the error err (no test gets there)`
 - `runner.go:144 runner.newJobDir: return nil for the error err (no test gets there)`
 - `runner.go:146 runner.newJobDir: not (err != nil)`
-- `runner.go:149 runner.newJobDir: return nil for the error os.WriteFile(filepath.Join(r.jobDir, markFile), nil, 0o600)`
-- `runner.go:48 newRunner: modfile == "" || modfile == os.DevNull with &&`
-- `runner.go:70 newRunner: without list.Stderr = os.Stderr`
+- `runner.go:45 newRunner: return nil for the error fmt.Errorf("go env GOMOD: %w", err) (no test gets there)`
+- `runner.go:87 runner.job: without res.Status, res.Failed = check.Fail, []string{"folder for the logs"}`
 
 </details>
 
@@ -192,27 +186,34 @@ After each of these changes all tests of the package still passed. Some change n
 
 </details>
 
-<details><summary>widget: 20</summary>
+<details><summary>widget: 27</summary>
 
-- `bitmap.go:101 Fit: r.Width() <= 0 with <`
-- `button.go:36 StyleButton: not (win32.SendMessage(h, win32.BM_GETSTATE, 0, 0)&win32.BST_PUSHED != b...)`
-- `editorchange.go:142 wayBack: i > 0 with >=`
-- `editorview.go:174 editorView.spans: without add(to, pal.Text)`
-- `editorview.go:252 editorView.paintMarks: without fill(hdc, win32.Rect{Left: r.Left, Top: top, Right: r.Right, Bottom...`
-- `editorview.go:263 editorView.tip: without v.read()`
-- `editorview.go:61 newEditorView: without p.addTool(c)`
-- `pages.go:274 PageView.message: without v.from.X, v.from.Y = v.offset()`
-- `panel.go:195 Panel.backBrush: without p.brush = win32.CreateSolidBrush(uint32(p.style.Back))`
-- `syntax.go:129 jsonWord: c <= 'Z' with <`
-- `syntax.go:206 scanner.yamlMark: without x.depth = max(x.depth-1, 0)`
-- `syntax.go:231 scanner.yamlQuoted: without line = i + 1`
-- `texteditor.go:159 TextEditor.SetText: without e.src.held = e.shown()`
-- `tilenav.go:31 tileState.pick: s.anchor >= 0 with >`
-- `tilenav.go:98 dropIndex: y > r.bottom with >=`
-- `tiles.go:224 TileView.message: without s.sel = map[int]bool{}`
-- `tiles.go:290 TileView.message: not (v.hover < 0)`
-- `window.go:109 wndProc: not (creating != nil)`
-- `window.go:141 paintBuffered: r.Height() <= 0 with <`
-- `window.go:141 paintBuffered: r.Width() <= 0 with <`
+- `button.go:25 StyleButton: without paintButtonBuffered(t, h, hdc, back, primary)`
+- `editorfind.go:33 TextEditor.newFind: without win32.Enable(h, false)`
+- `editorfind.go:53 TextEditor.findCommand: id == idEditorNext && code == win32.BN_CLICKED with ||`
+- `editortext.go:55 editorText.measure: t.end == "\r" && strings.HasSuffix(t.orig, "\r") with ||`
+- `editorview.go:179 editorView.spans: h.from >= p.to with >`
+- `editorview.go:250 editorView.paintMarks: not (m != markNone)`
+- `fonts.go:71 NewFonts: without f.Glyphs = f.faceOf(TextIcon) == IconFontFace`
+- `fonts.go:86 Fonts.Close: without f.handles[i] = 0`
+- `header.go:33 StyleListHeader: not (hdr.HwndFrom == header)`
+- `pages.go:227 PageView.paint: free > 2*v.gap() with >=`
+- `pages.go:45 Pictures.Set: i >= len(p.pages) with >`
+- `panel.go:159 Panel.Clear: without p.children = nil`
+- `panel.go:264 Panel.notify: c != nil && c.link && (hdr.Code == win32.NM_CLICK || hdr.Code == wi... with ||`
+- `splitter.go:114 Splitter.move: without win32.SetTimer(s.hwnd, splitterTimer, splitterRest)`
+- `syntax.go:129 jsonWord: c <= 'z' with <`
+- `tiles.go:193 TileView.apply: not (v.OnSelect != nil)`
+- `tiles.go:268 TileView.message: !v.st.sel[i] || ctrl with &&`
+- `tiles.go:283 TileView.message: without win32.SetTimer(hwnd, tileTimer, 50)`
+- `tiles.go:307 TileView.message: at.Y > r.Bottom-near with >= (no test gets there)`
+- `tiles.go:81 TileView.Set: without v.st.anchor = min(v.st.anchor, n-1)`
+- `tiles_paint.go:20 TileView.paint: v.drag && v.target >= 0 with ||`
+- `tiles_paint.go:24 TileView.paint: v.target > 0 && v.target%v.st.cols == 0 && win32.ScreenToClient(v.h... with ||`
+- `tiles_paint.go:24 TileView.paint: v.target > 0 with >=`
+- `trail.go:139 Trail.message: without win32.SetHandCursor() (no test gets there)`
+- `trail.go:183 ProgressBar.Set: without win32.SendMessage(p.hwnd, win32.PBM_SETMARQUEE, 0, 0)`
+- `wheel.go:32 wheel.turn: without per = max(len(lines)-1, 1) (no test gets there)`
+- `window.go:74 registerClasses: without style |= win32.CS_DBLCLKS`
 
 </details>

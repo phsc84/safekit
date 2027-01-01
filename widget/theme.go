@@ -30,6 +30,7 @@ type Palette struct {
 	Literal, Comment      Color
 	Unsaved, Saved        Color // marks beside changed lines of a TextEditor
 	Found, FoundText      Color // background and text of what its field Find finds
+	Mark1, Mark2, Mark3   Color // frames on a page image, and the signs that explain them
 }
 
 // Light is the light palette.
@@ -69,6 +70,9 @@ var Light = Palette{
 	Saved:         RGB(0x2B, 0x8A, 0x3E),
 	Found:         RGB(0xFF, 0xE2, 0x7A),
 	FoundText:     RGB(0x1B, 0x20, 0x26),
+	Mark1:         RGB(0xC2, 0x41, 0x0C),
+	Mark2:         RGB(0x1D, 0x4E, 0xD8),
+	Mark3:         RGB(0xA2, 0x1C, 0xAF),
 }
 
 // Sizes in DIPs.

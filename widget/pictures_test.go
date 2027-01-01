@@ -5,6 +5,7 @@ package widget
 import (
 	"image"
 	"image/color"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -158,6 +159,69 @@ func TestPageViewAsksForWhatIsInSight(t *testing.T) {
 	expect(t, "left half of the page", px(30, 30), RGB(200, 0, 0))
 	expect(t, "right half of the page", px(150, 30), RGB(0, 0, 200))
 	expect(t, "beside the page", px(2, 30), Light.SurfaceAlt)
+}
+
+func TestPageViewFramesMarks(t *testing.T) {
+	v, pics, _ := newPages(t, 2)
+	orange, blue := Light.Mark1, Light.Mark2
+	line := v.theme.Scale.Px(2)
+	// place is a point of the first page in ten-thousandths, where it stands in the control now.
+	place := func(x, y int32) (int32, int32) {
+		rs, _ := v.rects()
+		dx, dy := v.offset()
+		return rs[0].Left + rs[0].Width()*x/markFull - dx, rs[0].Top + rs[0].Height()*y/markFull - dy
+	}
+	// framed checks the lines around a part, and that they leave the part itself free.
+	framed := func(what string, m Mark) {
+		t.Helper()
+		px := render(t, v.HWND(), 220, 300)
+		l, top := place(m.Left, m.Top)
+		r, b := place(m.Right, m.Bottom)
+		x, y, out := (l+r)/2, (top+b)/2, line+line/2
+		expect(t, what+", left", px(l-out, y), m.Color)
+		expect(t, what+", right", px(r+out, y), m.Color)
+		expect(t, what+", top", px(x, top-out), m.Color)
+		expect(t, what+", bottom", px(x, b+out), m.Color)
+		expect(t, what+", corner", px(l-out, top-out), m.Color)
+		for _, p := range [][2]int32{{x, y}, {l + 1, y}, {x, top + 1}, {l - 3*line, y}} {
+			if px(p[0], p[1]) == m.Color {
+				t.Errorf("%s: the frame covers %v", what, p)
+			}
+		}
+	}
+
+	part := Mark{Left: 2500, Top: 2000, Right: 7500, Bottom: 6000, Color: orange}
+	pics.SetMarks(0, []Mark{part}) // before the image
+	pics.SetMarks(7, []Mark{part}) // no such page
+	if px := render(t, v.HWND(), 220, 300); anyPixel(px, 220, 300, orange) {
+		t.Error("a frame on a page that is not loaded yet")
+	}
+	pics.Set(0, twoColors(200, 200))
+	v.Refresh()
+	framed("loaded", part)
+
+	// Other marks replace them; one without a size draws nothing, one beyond the page ends at its edge.
+	pics.SetMarks(0, []Mark{{Left: 5000, Top: 5000, Right: 5000, Bottom: 5000, Color: orange}, {Left: 8000, Top: 8000, Right: 1 << 30, Bottom: 1 << 30, Color: blue}})
+	v.Refresh()
+	px := render(t, v.HWND(), 220, 300)
+	if anyPixel(px, 220, 300, orange) {
+		t.Error("the old frame is still there, or one of a part without a size")
+	}
+	right, y := place(markFull, 9000)
+	expect(t, "right edge of the page", px(right+line+line/2, y), blue)
+	expect(t, "beyond it", px(right+3*line, y), Light.SurfaceAlt)
+
+	// Scrolled and zoomed, the frame stays at its place on the page.
+	v.Zoom(2)
+	part = Mark{Left: 1000, Top: 2000, Right: 4000, Bottom: 5000, Color: orange}
+	pics.SetMarks(0, []Mark{part})
+	v.scrollTo(0, 0)
+	framed("zoomed", part)
+	v.scrollPx(0, 20)
+	if _, y := v.offset(); y == 0 {
+		t.Fatal("not scrolled")
+	}
+	framed("scrolled", part)
 }
 
 func TestPageViewMoves(t *testing.T) {
@@ -413,4 +477,22 @@ func TestFlatPage(t *testing.T) {
 	pics.Set(0, twoColors(1000, 1))
 	v.Refresh()
 	expect(t, "the page", render(t, v.HWND(), 220, 300)(30, v.gap()), RGB(200, 0, 0))
+}
+
+// A mark has a color that nothing else in the window has, and that can be seen on a white page.
+func TestMarkColors(t *testing.T) {
+	used := map[Color][]string{}
+	p := reflect.ValueOf(Light)
+	for i := range p.NumField() {
+		c := p.Field(i).Interface().(Color)
+		used[c] = append(used[c], p.Type().Field(i).Name)
+	}
+	for i, c := range []Color{Light.Mark1, Light.Mark2, Light.Mark3} {
+		if len(used[c]) != 1 {
+			t.Errorf("mark %d has the color of %v", i+1, used[c])
+		}
+		if r := contrast(c, RGB(255, 255, 255)); r < 4.5 {
+			t.Errorf("mark %d: contrast %.1f to white", i+1, r)
+		}
+	}
 }
