@@ -64,6 +64,18 @@ func (c *Cover) draw(to, from uintptr, r win32.Rect) {
 	}
 }
 
+// Update shows the window on the cover as it is now, painted completely, and in one go: for something that changes
+// step by step, such as what a bar moves that the user drags. It does nothing for nil.
+func (c *Cover) Update() {
+	if c == nil {
+		return
+	}
+	win32.UpdateAll(c.over)
+	if r := win32.ClientRect(c.over); r.Width() > 0 && r.Height() > 0 {
+		c.picture(r)
+	}
+}
+
 // Lift paints what waits in the window and takes the cover away. It does nothing for nil.
 func (c *Cover) Lift() {
 	if c == nil {

@@ -155,3 +155,87 @@ func TestCoverOfNothing(t *testing.T) {
 	}
 	(*Cover)(nil).Lift()
 }
+
+// A page that changes step by step shows each step complete: Update paints what waits under the cover, which
+// follows its window when that gets another size.
+func TestCoverUpdate(t *testing.T) {
+	host, p := coverPage(t)
+	c := NewCover(host)
+	if c == nil {
+		t.Fatal("no cover")
+	}
+	defer c.Lift()
+	painted := 0
+	win32.Subclass(p.HWND(), func(_ win32.HWND, msg uint32, _, _ uintptr, def func() uintptr) uintptr {
+		if msg == win32.WM_PAINT {
+			painted++
+		}
+		return def()
+	})
+	win32.SetWindowPos(host, win32.Rect{Left: 50, Top: 40, Right: 350, Bottom: 290})
+	p.SetBack(Light.Error)
+	win32.InvalidateAll(host)
+	painted = 0
+	if c.Update(); painted == 0 {
+		t.Error("what waited was not painted")
+	}
+	if at := win32.WindowRect(c.hwnd); at != win32.WindowRect(host) {
+		t.Errorf("the cover is at %v, the window at %v", at, win32.WindowRect(host))
+	}
+	win32.SetWindowPos(host, win32.Rect{Left: 50, Top: 40, Right: 50, Bottom: 290})
+	c.Update() // nothing to show
+	(*Cover)(nil).Update()
+}
+
+// While the bar moves, its window is covered, so nobody sees the panes get their places one by one. The cover goes
+// when the bar rests, is let go, or the page goes with it.
+func TestSplitterCoversTheSteps(t *testing.T) {
+	host, p := coverPage(t)
+	split := must[*Splitter](t)(NewSplitter(p.theme, p.HWND(), Light.Surface))
+	p.Adopt(split.HWND())
+	win32.SetWindowPos(split.HWND(), win32.Rect{Top: 100, Right: 300, Bottom: 108})
+	send := func(msg uint32, y int32) {
+		win32.SendMessage(split.HWND(), msg, 0, uintptr(uint16(10))|uintptr(uint16(y))<<16)
+	}
+	covered := 0
+	split.OnMove = func(top int32) {
+		if split.cover != nil && win32.IsWindowVisible(split.cover.hwnd) && split.cover.over == host {
+			covered++
+		}
+		win32.SetWindowPos(split.HWND(), win32.Rect{Top: top, Right: 300, Bottom: top + 8})
+	}
+	send(win32.WM_LBUTTONDOWN, 4)
+	if split.cover != nil {
+		t.Error("covered before the bar moved")
+	}
+	send(win32.WM_MOUSEMOVE, 14)
+	first := split.cover
+	send(win32.WM_MOUSEMOVE, 14)
+	if covered != 2 || first == nil || split.cover != first {
+		t.Fatalf("%d of 2 steps under the same cover", covered)
+	}
+	gone := func(when string) {
+		t.Helper()
+		if split.cover != nil || win32.IsWindow(first.hwnd) {
+			t.Errorf("%s: the cover is still there", when)
+		}
+	}
+	win32.SendMessage(split.HWND(), win32.WM_TIMER, splitterTimer, 0)
+	gone("the bar rests")
+	for when, end := range map[string]func(){
+		"let go":                       func() { send(win32.WM_LBUTTONUP, 4) },
+		"another window has the mouse": func() { win32.ReleaseCapture() },
+	} {
+		send(win32.WM_LBUTTONDOWN, 4)
+		send(win32.WM_MOUSEMOVE, 6)
+		if first = split.cover; first == nil {
+			t.Fatalf("%s: no cover", when)
+		}
+		end()
+		gone(when)
+	}
+	send(win32.WM_LBUTTONDOWN, 4)
+	split.OnMove = func(int32) { first = split.cover; p.Clear() }
+	send(win32.WM_MOUSEMOVE, 6)
+	gone("the page goes while the bar moves")
+}

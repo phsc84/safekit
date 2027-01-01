@@ -8,17 +8,26 @@ import "github.com/phsc84/safekit/win32"
 const SplitterHeight = 8
 
 // Splitter is a horizontal bar between two panes that the user drags up
-// and down.
+// and down. While it moves, a Cover hides the steps in which the panes get
+// their new places: the user sees each place complete.
 type Splitter struct {
 	hwnd     win32.HWND
 	theme    *Theme
 	back     Color
 	dragging bool
 	grab     int32
+	cover    *Cover // while the bar moves
 	// OnMove receives the new top of the splitter in the parent's client
 	// coordinates while it is dragged.
 	OnMove func(top int32)
 }
+
+// The cover goes when the bar has not moved for splitterRest ms: what else changes in the window is seen again,
+// although the user still holds the bar.
+const (
+	splitterTimer = 1
+	splitterRest  = 150
+)
 
 // NewSplitter creates a splitter on parent, whose background is back.
 func NewSplitter(t *Theme, parent win32.HWND, back Color) (*Splitter, error) {
@@ -57,17 +66,40 @@ func (s *Splitter) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) 
 		if s.dragging && s.OnMove != nil {
 			pt := win32.ClientToScreen(hwnd, win32.PointParam(lparam))
 			pt = win32.ScreenToClient(win32.Parent(hwnd), pt)
-			s.OnMove(pt.Y - s.grab)
+			s.move(pt.Y - s.grab)
 		}
 		return 0, true
 	case win32.WM_CAPTURECHANGED: // another window took the mouse
 		s.dragging = false
+		s.rest()
+	case win32.WM_TIMER, win32.WM_DESTROY:
+		s.rest()
 	case win32.WM_LBUTTONUP:
 		if s.dragging {
 			s.dragging = false
+			s.rest()
 			win32.ReleaseCapture()
 		}
 		return 0, true
 	}
 	return 0, false
+}
+
+// move tells the program the new top and shows what it made of it.
+func (s *Splitter) move(top int32) {
+	if s.cover == nil {
+		s.cover = NewCover(win32.TopWindow(s.hwnd))
+	}
+	s.OnMove(top)
+	if s.cover != nil && win32.IsWindow(s.hwnd) { // else OnMove has taken the page away
+		s.cover.Update()
+		win32.SetTimer(s.hwnd, splitterTimer, splitterRest)
+	}
+}
+
+// rest takes the cover away.
+func (s *Splitter) rest() {
+	win32.KillTimer(s.hwnd, splitterTimer)
+	s.cover.Lift()
+	s.cover = nil
 }
