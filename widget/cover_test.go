@@ -49,6 +49,9 @@ func TestCoverShowsTheOldPage(t *testing.T) {
 	if at := win32.WindowRect(c.hwnd); at != win32.WindowRect(host) {
 		t.Errorf("the cover is at %v, the page at %v", at, win32.WindowRect(host))
 	}
+	if !win32.IsWindowVisible(c.hwnd) || behind(c.hwnd) != host {
+		t.Error("the cover is not seen right in front of the page")
+	}
 	p.SetBack(Light.Error)
 	win32.RedrawAll(host)
 	c.Lift()
@@ -222,6 +225,7 @@ func TestSplitterCoversTheSteps(t *testing.T) {
 	}
 	win32.SendMessage(split.HWND(), win32.WM_TIMER, splitterTimer, 0)
 	gone("the bar rests")
+	send(win32.WM_LBUTTONUP, 4)
 	for when, end := range map[string]func(){
 		"let go":                       func() { send(win32.WM_LBUTTONUP, 4) },
 		"another window has the mouse": func() { win32.ReleaseCapture() },

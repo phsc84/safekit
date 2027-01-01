@@ -11,6 +11,7 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
 
 ### Fixed
 - While the user dragged a `Splitter`, the panes got their new places one by one, which was seen as flicker. The bar now covers its window while it moves and shows each step complete. Nothing has to change in a program.
+- A `Cover` was not shown when no other window stood in front of the one it covers, so the page changed in front of the user as without it.
 
 ## [1.1.0] - 2027-01-01
 
