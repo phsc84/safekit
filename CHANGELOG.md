@@ -4,6 +4,16 @@ What a program that uses safekit notices, per version. Internal changes are not 
 
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html): from 1.0.0 on, a change that breaks a program raises the first number.
 
+## [1.2.0] - 2027-01-01
+
+### Added
+- `Cover.Update` shows the next complete state of a window that changes step by step.
+
+### Fixed
+- While the user dragged a `Splitter`, the panes got their new places one by one, which was seen as flicker. The bar now covers its window while it moves and shows each step complete, except in a window that gets smaller with it. Nothing has to change in a program.
+- After the user had dragged a `Splitter`, a strip of a control below it could be missing until the window was painted again.
+- A `Cover` was not shown when no other window stood in front of the one it covers, so the page changed in front of the user as without it.
+
 ## [1.1.0] - 2027-01-01
 
 ### Added

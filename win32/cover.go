@@ -31,9 +31,13 @@ func SetLayeredPicture(hwnd HWND, r Rect, hdc uintptr, open uint32) bool {
 // ShowInFrontOf shows hwnd right in front of the window over, behind whatever stands before that, and does not
 // activate it.
 func ShowInFrontOf(hwnd, over HWND) {
-	const previous, noSize, noMove, show = 3, 0x01, 0x02, 0x40
+	const previous, noSize, noMove, noZOrder, show = 3, 0x01, 0x02, 0x04, 0x40
+	flags := uintptr(noSize | noMove | show | SWP_NOACTIVATE)
 	front, _, _ := procGetWindow.Call(uintptr(over), previous)
-	procSetWindowPos.Call(uintptr(hwnd), front, 0, 0, 0, 0, noSize|noMove|show|SWP_NOACTIVATE)
+	if HWND(front) == hwnd { // there already; behind itself, Windows would not show it, and report no error
+		flags |= noZOrder
+	}
+	procSetWindowPos.Call(uintptr(hwnd), front, 0, 0, 0, 0, flags)
 }
 
 // WaitForScreen waits until everything painted so far is on the screen, at most for one picture of the monitor.
