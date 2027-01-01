@@ -243,3 +243,52 @@ func TestSplitterCoversTheSteps(t *testing.T) {
 	send(win32.WM_MOUSEMOVE, 6)
 	gone("the page goes while the bar moves")
 }
+
+// A window that gets another size when the bar moves has no cover from then on: it would stand over the edge.
+func TestSplitterOfAWindowThatGrows(t *testing.T) {
+	host, p := coverPage(t)
+	split := must[*Splitter](t)(NewSplitter(p.theme, p.HWND(), Light.Surface))
+	win32.SetWindowPos(split.HWND(), win32.Rect{Top: 100, Right: 300, Bottom: 108})
+	covers := 0
+	split.OnMove = func(top int32) {
+		if split.cover != nil {
+			covers++
+		}
+		win32.SetWindowPos(host, win32.Rect{Left: 40, Top: 40, Right: 340, Bottom: 140 + top})
+	}
+	win32.SendMessage(split.HWND(), win32.WM_LBUTTONDOWN, 0, 4<<16)
+	for _, y := range []uintptr{14, 24, 34} {
+		win32.SendMessage(split.HWND(), win32.WM_MOUSEMOVE, 0, y<<16)
+		if split.cover != nil {
+			t.Error("a cover stays over a window of another size")
+		}
+	}
+	if covers != 1 {
+		t.Errorf("%d of 3 steps had a cover, want the first", covers)
+	}
+}
+
+// A pane that was covered for a moment while the panes got their places is painted anew: Windows moves what stands
+// on the screen, so a strip of the other one would stay in it.
+func TestSplitterLeavesNothingBehind(t *testing.T) {
+	host, p := coverPage(t)
+	split := must[*Splitter](t)(NewSplitter(p.theme, p.HWND(), Light.Surface))
+	text := p.Label("Space needed", TextBody, Light.Text)
+	place := func(top int32) {
+		win32.SetWindowPos(split.HWND(), win32.Rect{Top: top, Right: 300, Bottom: top + 8})
+		win32.UpdateAll(split.HWND()) // over the text, which has its old place yet
+		win32.SetWindowPos(text, win32.Rect{Top: top + 8, Right: 300, Bottom: top + 28})
+	}
+	place(60)
+	win32.RedrawAll(host)
+	split.OnMove = place
+	win32.SendMessage(split.HWND(), win32.WM_LBUTTONDOWN, 0, 4<<16)
+	win32.SendMessage(split.HWND(), win32.WM_MOUSEMOVE, 0, 16<<16)
+	win32.SendMessage(split.HWND(), win32.WM_LBUTTONUP, 0, 4<<16)
+	win32.UpdateAll(host)
+	got, _ := guitest.Screen(host)
+	win32.RedrawAll(host)
+	if fresh, _ := guitest.Screen(host); !bytes.Equal(got, fresh) {
+		t.Error("something of the old places is left")
+	}
+}
