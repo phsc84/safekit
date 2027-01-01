@@ -86,12 +86,15 @@ func (s *Splitter) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) 
 	return 0, false
 }
 
-// move tells the program the new top and shows what it made of it. A window that gets another size with it has no
-// cover: two windows do not change in the same picture of the monitor, so the cover would stand over the edge.
+// move tells the program the new top and shows what it made of it. A window that gets smaller with it has no cover:
+// two windows do not change in the same picture of the monitor, so the cover would stand over the edge.
 func (s *Splitter) move(top int32) {
-	win := win32.TopWindow(s.hwnd)
-	size := win32.ClientRect(win)
-	if s.cover == nil && !s.resizes {
+	win, parent := win32.TopWindow(s.hwnd), win32.Parent(s.hwnd)
+	size, at := win32.ClientRect(win), win32.WindowRect(s.hwnd)
+	up := top < win32.ScreenToClient(parent, win32.Point{X: at.Left, Y: at.Top}).Y
+	if up && s.resizes {
+		s.rest()
+	} else if s.cover == nil {
 		s.cover = NewCover(win)
 	}
 	s.OnMove(top)
@@ -99,11 +102,12 @@ func (s *Splitter) move(top int32) {
 		return
 	}
 	// The panes get their places one after the other, and Windows moves a control with what covers it at that moment.
-	win32.InvalidateAll(win32.Parent(s.hwnd))
+	win32.InvalidateAll(parent)
 	if win32.ClientRect(win) != size {
 		s.resizes = true
-		s.rest()
-		win32.UpdateAll(win)
+		if up {
+			s.rest()
+		}
 	}
 	if s.cover != nil {
 		s.cover.Update()

@@ -4,6 +4,7 @@ package widget
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 
 	"github.com/phsc84/safekit/guitest"
@@ -244,27 +245,36 @@ func TestSplitterCoversTheSteps(t *testing.T) {
 	gone("the page goes while the bar moves")
 }
 
-// A window that gets another size when the bar moves has no cover from then on: it would stand over the edge.
-func TestSplitterOfAWindowThatGrows(t *testing.T) {
+// A window that gets smaller with the bar has no cover, which would stand over its edge; one that grows has.
+func TestSplitterOfAWindowThatChangesItsSize(t *testing.T) {
 	host, p := coverPage(t)
 	split := must[*Splitter](t)(NewSplitter(p.theme, p.HWND(), Light.Surface))
-	win32.SetWindowPos(split.HWND(), win32.Rect{Top: 100, Right: 300, Bottom: 108})
-	covers := 0
+	var covered []bool
 	split.OnMove = func(top int32) {
-		if split.cover != nil {
-			covers++
-		}
+		covered = append(covered, split.cover != nil)
+		win32.SetWindowPos(split.HWND(), win32.Rect{Top: top, Right: 300, Bottom: top + 8})
 		win32.SetWindowPos(host, win32.Rect{Left: 40, Top: 40, Right: 340, Bottom: 140 + top})
 	}
-	win32.SendMessage(split.HWND(), win32.WM_LBUTTONDOWN, 0, 4<<16)
-	for _, y := range []uintptr{14, 24, 34} {
-		win32.SendMessage(split.HWND(), win32.WM_MOUSEMOVE, 0, y<<16)
-		if split.cover != nil {
-			t.Error("a cover stays over a window of another size")
+	split.OnMove(100)
+	covered = nil
+	step := func(by int32, stays bool) {
+		t.Helper()
+		win32.SendMessage(split.HWND(), win32.WM_MOUSEMOVE, 0, uintptr(uint16(4+by))<<16)
+		if (split.cover != nil) != stays {
+			t.Errorf("a cover after %d: %v", by, split.cover != nil)
+		}
+		if split.cover != nil && win32.WindowRect(split.cover.hwnd) != win32.WindowRect(host) {
+			t.Errorf("after %d the cover has another size than its window", by)
 		}
 	}
-	if covers != 1 {
-		t.Errorf("%d of 3 steps had a cover, want the first", covers)
+	win32.SendMessage(split.HWND(), win32.WM_LBUTTONDOWN, 0, 4<<16)
+	step(-10, false) // the first step finds out
+	step(20, true)
+	step(10, true)
+	step(-10, false)
+	step(-10, false)
+	if want := []bool{true, true, true, false, false}; !slices.Equal(covered, want) {
+		t.Errorf("covered while moving %v, want %v", covered, want)
 	}
 }
 
