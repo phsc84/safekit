@@ -9,9 +9,11 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
 ## [1.4.0] - 2027-01-02
 
 ### Added
-- `Splitter.Fit` gives a window that grows and shrinks with its `Splitter` its size. `OnMove` then only places the panes, as they will be in the new size.
+- `Splitter.Fit` gives a window that grows and shrinks with its `Splitter` its size. `OnMove` then only places the panes, as they will be in the new size, and gives the parent of the bar that size.
+- `win32.Print` lets a window and what is in it draw themselves into a picture, `win32.ValidateAll` takes back what waits to be painted, and `win32.InRoundRect` limits drawing to a rounded rectangle, also in such a picture.
 
 ### Changed
+- While a `Splitter` moves, the panes draw themselves into the picture the user sees, and the window below it is painted only at the end. Each step takes a third less time. Panes with a drawing of their own have to answer `WM_PRINTCLIENT`, as the controls of Windows and of `widget` do.
 - A `Splitter` covers its window in every step, also when the window gets smaller. A program whose `OnMove` sizes the window should do that in `Fit`; else the cover can stand over the edge for a moment.
 
 ### Fixed
