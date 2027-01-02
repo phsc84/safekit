@@ -130,6 +130,9 @@ func (p *Panel) add(c child, class, text string, style uint32, id uintptr) win32
 	if c.button {
 		StyleButton(p.theme, hwnd, p.style.Back, c.primary)
 	}
+	if class == "STATIC" {
+		p.bufferLabel(hwnd)
+	}
 	win32.SetFont(hwnd, p.theme.Fonts.Get(c.style))
 	p.children = append(p.children, c)
 	if c.cuts {

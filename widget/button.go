@@ -28,6 +28,8 @@ func StyleButton(t *Theme, hwnd win32.HWND, back Color, primary bool) {
 		case win32.WM_PRINTCLIENT:
 			paintButton(t, h, wparam, win32.ClientRect(h), back, primary)
 			return 0
+		case win32.WM_SETTEXT:
+			return setTextOnly(h, wparam, lparam)
 		case win32.WM_MOUSEMOVE:
 			// Dragging out of a pressed button releases it, and back in
 			// presses it again.
