@@ -2,7 +2,7 @@
 
 Written by `go tool quality` from the files beside it; do not edit it. [SPEC-quality.md](../SPEC-quality.md) says what the measures and levels mean.
 
-**Level 3 (Proven).** The goal is level 3. Measured 2027-01-02 at `f2b4fdd`.
+**Level 3 (Proven).** The goal is level 3. Measured 2027-01-02 at `4585c19`.
 
 ## Conditions
 
@@ -18,7 +18,7 @@ Written by `go tool quality` from the files beside it; do not edit it. [SPEC-qua
 | 2 | Functions with a complexity over 20 | 0 without a reason | 0, and 2 with a reason | met |
 | 2 | Functions over 100 lines | 0 without a reason | 0, and 1 with a reason | met |
 | 2 | Files over 500 lines | 0 without a reason | 0 | met |
-| 2 | Test coverage of the program | 75 % | 83.5 % | met |
+| 2 | Test coverage of the program | 75 % | 83.2 % | met |
 | 2 | Critical packages with 90 % coverage | all | 7 of 7 | met |
 | 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 83.9 % | met |
 | 3 | Failures with a test, for each operation that changes files | all | no such operation, with a reason | met |
@@ -39,11 +39,11 @@ Only a package's own tests count. A mutant is a deliberate bug.
 | `internal/measure` | 96.8 % | 95 % | 150 of 443 |
 | `internal/quality` | 91.8 % | 89 % | 150 of 422 |
 | `internal/secret` | 94.7 % | 84 % | 120 of 120 |
-| `widget` | 97.9 % | 79 % | 150 of 2019 |
+| `widget` | 97.9 % | 79 % | 150 of 2023 |
 
 ## Above a size limit, without a reason
 
-Measured: 105 files, 809 functions.
+Measured: 105 files, 814 functions.
 
 None.
 
@@ -188,37 +188,37 @@ After each of these changes all tests of the package still passed. Some change n
 
 <details><summary>widget: 32</summary>
 
-- `bitmap.go:101 Fit: w <= 0 || h <= 0 || r.Width() <= 0 || r.Height() <= 0 with &&`
-- `button.go:120 paintButton: without flags |= win32.DT_HIDEPREFIX`
-- `button.go:92 paintButton: pushed || hot with &&`
-- `cover.go:106 Cover.Update: r.Height() > 0 with >=`
-- `cover.go:127 Cover.resize: r.Height() <= 0 with <`
-- `cover.go:150 Cover.Lift: without win32.WaitForScreen()`
-- `cover.go:45 NewCover: without win32.WaitForScreen()`
-- `cover.go:73 Cover.drop: without c.mem = 0`
-- `editorchange.go:142 wayBack: i > 0 with >=`
-- `editorfind.go:116 TextEditor.placeFind: without width = max(width, 0)`
-- `editorfind.go:63 TextEditor.Search: without e.view.read()`
-- `editorview.go:106 editorView.changed: without win32.Invalidate(v.hwnd)`
+- `bitmap.go:55 Bitmap.Free: without b.turned[i] = 0`
+- `button.go:126 paintButton: without win32.SelectFont(hdc, old)`
+- `button.go:46 StyleButton: without win32.RedrawNow(h)`
+- `cover.go:112 Cover.Update: r.Height() > 0 with >=`
+- `cover.go:133 Cover.step: now != at || !c.holds(now) with &&`
+- `cover.go:41 NewCover: without c.close() (no test gets there)`
+- `editorfind.go:112 TextEditor.placeFind: width >= s.Px(editorAboveMin) with >`
+- `editorfind.go:44 TextEditor.findCommand: not (code == win32.EN_CHANGE)`
+- `editortext.go:40 editorText.savedAs: without t.measure()`
+- `editortext.go:48 editorText.measure: crlf*2 >= lf with >`
 - `editorview.go:170 editorView.spans: v.tokens[t].to > to with >=`
-- `editorview.go:250 editorView.paintMarks: not (m != markNone)`
-- `link.go:205 Panel.Radio: not (first)`
-- `pages.go:156 PageView.scrollTo: r.Height() <= 0 with <`
+- `editorview.go:192 editorView.spans: p.to > at with >=`
+- `expander.go:120 Expander.message: without e.keyboard = false`
+- `link.go:214 Panel.Progress: without win32.SendMessage(h, win32.PBM_SETRANGE32, 0, 1000)`
+- `link.go:58 buttonText: not (win32.SendMessage(h, win32.WM_QUERYUISTATE, 0, 0)&win32.UISF_HIDEAC...)`
 - `pages.go:366 PageView.wheel: notches > 0 with >=`
+- `panel.go:180 Panel.Destroy: without p.brush = 0 (no test gets there)`
 - `panel.go:198 Panel.backBrush: without p.brush = win32.CreateSolidBrush(uint32(p.style.Back))`
-- `panel.go:262 Panel.notify: hdr.Code == win32.TTN_GETDISPINFOW && p.tip != 0 with ||`
-- `sidebar.go:161 Sidebar.end: i >= 0 && i < len(s.items) with ||`
-- `sidebar.go:99 Sidebar.SetHidden: index >= len(s.items) with >`
-- `syntax.go:152 scanner.yaml: x.i < len(x.text) with <=`
-- `syntax.go:171 scanner.marker: x.at(x.i) == c && x.at(x.i+1) == c && x.at(x.i+2) == c with ||`
-- `syntax.go:58 scanner.add: x.i > from with >=`
-- `texteditor.go:112 NewTextEditor: h.HwndFrom == e.field && h.Code == win32.EN_SELCHANGE with ||`
-- `texteditor.go:268 TextEditor.Key: vk == win32.VK_TAB && at == e.field with ||`
-- `tilenav.go:26 tileState.pick: i >= s.n with >`
-- `tiles.go:193 TileView.apply: not (v.OnSelect != nil)`
-- `tiles.go:348 TileView.aim: without win32.Invalidate(v.hwnd)`
-- `tiles.go:86 TileView.Set: without v.reveal(sel[0])`
-- `tiles_paint.go:24 TileView.paint: not (v.target > 0)`
-- `trail.go:185 ProgressBar.Set: without win32.SendMessage(p.hwnd, win32.PBM_SETRANGE32, 0, progressRange)`
+- `panel.go:267 Panel.notify: c != nil && c.link && (hdr.Code == win32.NM_CLICK || hdr.Code == wi... with ||`
+- `panel.go:369 Panel.Tip: without p.addTool(c)`
+- `sidebar.go:161 Sidebar.end: i < len(s.items) with <=`
+- `syntax.go:206 scanner.yamlMark: without x.depth = max(x.depth-1, 0)`
+- `syntax.go:299 scanner.block: end > from with >=`
+- `texteditor.go:92 NewTextEditor: return nil for the error err (no test gets there)`
+- `tiles.go:272 TileView.message: without win32.SetCapture(hwnd)`
+- `tiles.go:304 TileView.message: at.Y < near with <= (no test gets there)`
+- `tiles.go:98 TileView.Visible: r.Height() <= 0 || h <= 0 with &&`
+- `tiles_paint.go:24 TileView.paint: win32.ScreenToClient(v.hwnd, win32.CursorPos()).Y < t.Top with <=`
+- `wheel.go:41 wheel.lines: without w.rest = 0`
+- `window.go:103 create: without controls[hwnd] = c`
+- `window.go:170 roundRect: without win32.SelectObject(hdc, oldPen)`
+- `window.go:73 registerClasses: not (name == classTiles)`
 
 </details>
