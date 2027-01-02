@@ -4,7 +4,7 @@ package widget
 
 import (
 	"bytes"
-	"slices"
+	"strings"
 	"testing"
 
 	"github.com/phsc84/safekit/guitest"
@@ -77,7 +77,7 @@ func TestCoverPicture(t *testing.T) {
 	bmp := win32.CreateCompatibleBitmap(from, r.Width(), r.Height())
 	defer win32.DeleteObject(bmp)
 	defer win32.SelectObject(mem, win32.SelectObject(mem, bmp))
-	(&Cover{over: host}).draw(mem, from, r)
+	(&Cover{over: host}).draw(mem, from, r, 0)
 	round := Scale(win32.DpiForWindow(host)).Px(8)
 	for _, c := range []struct {
 		x, y int32
@@ -245,36 +245,101 @@ func TestSplitterCoversTheSteps(t *testing.T) {
 	gone("the page goes while the bar moves")
 }
 
-// A window that gets smaller with the bar has no cover, which would stand over its edge; one that grows has.
-func TestSplitterOfAWindowThatChangesItsSize(t *testing.T) {
+// A window that changes its size with the bar gets it from Fit, after the panes have their places. In both
+// directions the cover is as large as the window then and shows what stands in it.
+func TestSplitterFitsItsWindow(t *testing.T) {
 	host, p := coverPage(t)
 	split := must[*Splitter](t)(NewSplitter(p.theme, p.HWND(), Light.Surface))
-	var covered []bool
-	split.OnMove = func(top int32) {
-		covered = append(covered, split.cover != nil)
+	text := p.Label("Space needed", TextBody, Light.Text)
+	top, calls := int32(100), ""
+	split.OnMove = func(to int32) {
+		calls += "move "
+		top = to
 		win32.SetWindowPos(split.HWND(), win32.Rect{Top: top, Right: 300, Bottom: top + 8})
+		win32.SetWindowPos(text, win32.Rect{Left: 20, Top: top + 10, Right: 280, Bottom: top + 30})
+	}
+	split.Fit = func() {
+		calls += "fit "
+		if split.cover == nil {
+			t.Error("not covered while the window gets its size")
+		}
 		win32.SetWindowPos(host, win32.Rect{Left: 40, Top: 40, Right: 340, Bottom: 140 + top})
+		win32.SetWindowPos(p.HWND(), win32.Rect{Right: 300, Bottom: 100 + top})
 	}
-	split.OnMove(100)
-	covered = nil
-	step := func(by int32, stays bool) {
-		t.Helper()
-		win32.SendMessage(split.HWND(), win32.WM_MOUSEMOVE, 0, uintptr(uint16(4+by))<<16)
-		if (split.cover != nil) != stays {
-			t.Errorf("a cover after %d: %v", by, split.cover != nil)
-		}
-		if split.cover != nil && win32.WindowRect(split.cover.hwnd) != win32.WindowRect(host) {
-			t.Errorf("after %d the cover has another size than its window", by)
-		}
-	}
+	split.OnMove(top)
+	split.cover = NewCover(host)
+	split.Fit()
+	calls = ""
 	win32.SendMessage(split.HWND(), win32.WM_LBUTTONDOWN, 0, 4<<16)
-	step(-10, false) // the first step finds out
-	step(20, true)
-	step(10, true)
-	step(-10, false)
-	step(-10, false)
-	if want := []bool{true, true, true, false, false}; !slices.Equal(covered, want) {
-		t.Errorf("covered while moving %v, want %v", covered, want)
+	first := split.cover
+	for _, by := range []int32{-10, 20, 10, -10, -30, 0} {
+		win32.SendMessage(split.HWND(), win32.WM_MOUSEMOVE, 0, uintptr(uint16(4+by))<<16)
+		if split.cover == nil || split.cover != first {
+			t.Fatalf("after %d: another cover", by)
+		}
+		if at := win32.WindowRect(first.hwnd); at != win32.WindowRect(host) || at.Height() != 100+top {
+			t.Errorf("after %d the cover is at %v, the window at %v", by, at, win32.WindowRect(host))
+		}
+		if n := wrongPixels(first); n > 0 {
+			t.Errorf("after %d the cover differs from its window in %d pixels", by, n)
+		}
+	}
+	if want := strings.Repeat("move fit ", 6); calls != want {
+		t.Errorf("called %q, want %q", calls, want)
+	}
+	win32.SendMessage(split.HWND(), win32.WM_LBUTTONUP, 0, 4<<16)
+}
+
+// wrongPixels counts where the picture of c is not what its window shows.
+func wrongPixels(c *Cover) (n int) {
+	r, round := win32.ClientRect(c.over), c.round()
+	px, width := guitest.Screen(c.over) // blue, green, red
+	for y := int32(0); y < r.Height(); y += 2 {
+		for x := int32(0); x < r.Width(); x += 3 {
+			at := (int(y)*width + int(x)) * 4
+			want := Color(px[at+2]) | Color(px[at+1])<<8 | Color(px[at])<<16
+			if y >= r.Height()-round && (x < round || x >= r.Width()-round) {
+				want = seeThrough
+			}
+			if got, _, _ := procGetPixel.Call(c.mem, uintptr(x), uintptr(y)); Color(got) != want {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// A window that changes its width too, gets higher than the screen or has nothing left to show.
+func TestCoverResize(t *testing.T) {
+	host, p := coverPage(t)
+	c := NewCover(host)
+	if c == nil {
+		t.Fatal("no cover")
+	}
+	defer c.Lift()
+	to := func(w, h int32) {
+		c.resize(func() {
+			win32.SetWindowPos(host, win32.Rect{Left: 40, Top: 40, Right: 40 + w, Bottom: 40 + h})
+			win32.SetWindowPos(p.HWND(), win32.Rect{Right: w, Bottom: h})
+		})
+	}
+	for _, s := range [][2]int32{{250, 180}, {360, 220}, {360, 5}, {360, c.room.Height() + 50}, {200, 0}, {200, 150}} {
+		to(s[0], s[1])
+		if s[1] == 0 {
+			continue
+		}
+		if got := win32.WindowRect(c.hwnd); got != win32.WindowRect(host) || c.room.Width() < s[0] || c.room.Height() < s[1] {
+			t.Errorf("%v: the cover is at %v, its picture %v", s, got, c.room)
+		}
+		if s[1] < 300 {
+			if n := wrongPixels(c); n > 0 {
+				t.Errorf("%v: %d pixels differ", s, n)
+			}
+		}
+	}
+	sized := false
+	if (*Cover)(nil).resize(func() { sized = true }); !sized {
+		t.Error("without a cover the window keeps its size")
 	}
 }
 

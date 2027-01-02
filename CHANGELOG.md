@@ -6,6 +6,17 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
 
 ## [Unreleased]
 
+## [1.4.0] - 2027-01-02
+
+### Added
+- `Splitter.Fit` gives a window that grows and shrinks with its `Splitter` its size. `OnMove` then only places the panes, as they will be in the new size.
+
+### Changed
+- A `Splitter` covers its window in every step, also when the window gets smaller. A program whose `OnMove` sizes the window should do that in `Fit`; else the cover can stand over the edge for a moment.
+
+### Fixed
+- While the user dragged a `Splitter` in a window that changes its size with it, the controls followed the edge of the window one by one, which was seen as flicker. With `Fit`, the edge and the panes move together.
+
 ## [1.3.1] - 2027-01-02
 
 ### Fixed
