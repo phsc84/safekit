@@ -1,5 +1,5 @@
 {
-  "commit": "138db12",
+  "commit": "f2b4fdd",
   "date": "2027-01-02",
   "checks": {
     "deadcode": [],
@@ -11,7 +11,7 @@
   },
   "size": {
     "files": 105,
-    "functions": 804,
+    "functions": 809,
     "over": [
       {
         "name": "widget/tiles.go TileView.message",
@@ -84,8 +84,8 @@
       "reached": 206
     },
     "widget": {
-      "statements": 2354,
-      "reached": 2304
+      "statements": 2376,
+      "reached": 2326
     },
     "win32": {
       "statements": 947,
@@ -227,34 +227,42 @@
       ]
     },
     "widget": {
-      "source": "bbe822c4c9157e3a",
-      "total": 1990,
+      "source": "d3f92c54c6321ff1",
+      "total": 2019,
       "tried": 150,
-      "killed": 126,
+      "killed": 118,
       "survived": [
-        "bitmap.go:101 Fit: r.Width() <= 0 with <",
-        "bitmap.go:101 Fit: w <= 0 || h <= 0 || r.Width() <= 0 with &&",
-        "bitmap.go:64 Bitmap.Draw: b.turned[q] == 0 && b.img != nil with ||",
+        "bitmap.go:101 Fit: w <= 0 || h <= 0 || r.Width() <= 0 || r.Height() <= 0 with &&",
+        "button.go:120 paintButton: without flags |= win32.DT_HIDEPREFIX",
         "button.go:92 paintButton: pushed || hot with &&",
-        "cover.go:74 Cover.Update: r.Width() > 0 with >=",
-        "editorfind.go:32 TextEditor.newFind: without p.Tip(h, name+\" (\"+keys+\")\")",
-        "editorfind.go:70 TextEditor.Search: without e.showCount()",
-        "editorview.go:55 newEditorView: return nil for the error err (no test gets there)",
-        "link.go:206 Panel.Radio: without style |= win32.WS_GROUP",
-        "panel.go:215 Panel.message: without win32.SetBkModeTransparent(wparam)",
-        "panel.go:312 Panel.SetScroll: without win32.SetVScroll(p.hwnd, height, view, p.offset)",
-        "sidebar.go:111 Sidebar.announce: len(s.items) > 0 with >=",
-        "sidebar.go:331 Sidebar.message: i >= 0 with >",
-        "syntax.go:129 jsonWord: c <= '9' with <",
-        "syntax.go:97 scanner.literal: n > 0 && n <= longest with ||",
-        "texteditor.go:156 TextEditor.SetText: without e.setting = true",
-        "tilenav.go:101 dropIndex: y < r.top with <=",
-        "tiles.go:213 TileView.message: without v.arrange()",
+        "cover.go:106 Cover.Update: r.Height() > 0 with >=",
+        "cover.go:127 Cover.resize: r.Height() <= 0 with <",
+        "cover.go:150 Cover.Lift: without win32.WaitForScreen()",
+        "cover.go:45 NewCover: without win32.WaitForScreen()",
+        "cover.go:73 Cover.drop: without c.mem = 0",
+        "editorchange.go:142 wayBack: i > 0 with >=",
+        "editorfind.go:116 TextEditor.placeFind: without width = max(width, 0)",
+        "editorfind.go:63 TextEditor.Search: without e.view.read()",
+        "editorview.go:106 editorView.changed: without win32.Invalidate(v.hwnd)",
+        "editorview.go:170 editorView.spans: v.tokens[t].to > to with >=",
+        "editorview.go:250 editorView.paintMarks: not (m != markNone)",
+        "link.go:205 Panel.Radio: not (first)",
+        "pages.go:156 PageView.scrollTo: r.Height() <= 0 with <",
+        "pages.go:366 PageView.wheel: notches > 0 with >=",
+        "panel.go:198 Panel.backBrush: without p.brush = win32.CreateSolidBrush(uint32(p.style.Back))",
+        "panel.go:262 Panel.notify: hdr.Code == win32.TTN_GETDISPINFOW && p.tip != 0 with ||",
+        "sidebar.go:161 Sidebar.end: i >= 0 && i < len(s.items) with ||",
+        "sidebar.go:99 Sidebar.SetHidden: index >= len(s.items) with >",
+        "syntax.go:152 scanner.yaml: x.i < len(x.text) with <=",
+        "syntax.go:171 scanner.marker: x.at(x.i) == c && x.at(x.i+1) == c && x.at(x.i+2) == c with ||",
+        "syntax.go:58 scanner.add: x.i > from with >=",
+        "texteditor.go:112 NewTextEditor: h.HwndFrom == e.field && h.Code == win32.EN_SELCHANGE with ||",
+        "texteditor.go:268 TextEditor.Key: vk == win32.VK_TAB && at == e.field with ||",
+        "tilenav.go:26 tileState.pick: i >= s.n with >",
+        "tiles.go:193 TileView.apply: not (v.OnSelect != nil)",
         "tiles.go:348 TileView.aim: without win32.Invalidate(v.hwnd)",
-        "tiles.go:98 TileView.Visible: h <= 0 with <",
-        "tiles_paint.go:20 TileView.paint: v.drag && v.target >= 0 with ||",
-        "tiles_paint.go:24 TileView.paint: not (win32.ScreenToClient(v.hwnd, win32.CursorPos()).Y < t.Top)",
-        "tiles_paint.go:76 TileView.paintTile: w <= 0 with <",
+        "tiles.go:86 TileView.Set: without v.reveal(sel[0])",
+        "tiles_paint.go:24 TileView.paint: not (v.target > 0)",
         "trail.go:185 ProgressBar.Set: without win32.SendMessage(p.hwnd, win32.PBM_SETRANGE32, 0, progressRange)"
       ]
     }
@@ -266,7 +274,7 @@
     "internal/measure": "e28e893540b54459",
     "internal/quality": "963b25359d61d66a",
     "internal/secret": "a2ac4f97f2b3c4cc",
-    "widget": "bbe822c4c9157e3a"
+    "widget": "d3f92c54c6321ff1"
   },
   "tests": []
 }

@@ -2,7 +2,7 @@
 
 Written by `go tool quality` from the files beside it; do not edit it. [SPEC-quality.md](../SPEC-quality.md) says what the measures and levels mean.
 
-**Level 3 (Proven).** The goal is level 3. Measured 2027-01-02 at `138db12`.
+**Level 3 (Proven).** The goal is level 3. Measured 2027-01-02 at `f2b4fdd`.
 
 ## Conditions
 
@@ -18,9 +18,9 @@ Written by `go tool quality` from the files beside it; do not edit it. [SPEC-qua
 | 2 | Functions with a complexity over 20 | 0 without a reason | 0, and 2 with a reason | met |
 | 2 | Functions over 100 lines | 0 without a reason | 0, and 1 with a reason | met |
 | 2 | Files over 500 lines | 0 without a reason | 0 | met |
-| 2 | Test coverage of the program | 75 % | 83.4 % | met |
+| 2 | Test coverage of the program | 75 % | 83.5 % | met |
 | 2 | Critical packages with 90 % coverage | all | 7 of 7 | met |
-| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 87.0 % | met |
+| 3 | Deliberate bugs that the tests of the critical packages notice | 80 % | 83.9 % | met |
 | 3 | Failures with a test, for each operation that changes files | all | no such operation, with a reason | met |
 | 3 | Serious defects in the last full review | 0 | 0 (2026-12-30) | met |
 | 4 | Full reviews in a row without a serious defect | 2 | 1 | **open** |
@@ -39,11 +39,11 @@ Only a package's own tests count. A mutant is a deliberate bug.
 | `internal/measure` | 96.8 % | 95 % | 150 of 443 |
 | `internal/quality` | 91.8 % | 89 % | 150 of 422 |
 | `internal/secret` | 94.7 % | 84 % | 120 of 120 |
-| `widget` | 97.9 % | 84 % | 150 of 1990 |
+| `widget` | 97.9 % | 79 % | 150 of 2019 |
 
 ## Above a size limit, without a reason
 
-Measured: 105 files, 804 functions.
+Measured: 105 files, 809 functions.
 
 None.
 
@@ -186,31 +186,39 @@ After each of these changes all tests of the package still passed. Some change n
 
 </details>
 
-<details><summary>widget: 24</summary>
+<details><summary>widget: 32</summary>
 
-- `bitmap.go:101 Fit: r.Width() <= 0 with <`
-- `bitmap.go:101 Fit: w <= 0 || h <= 0 || r.Width() <= 0 with &&`
-- `bitmap.go:64 Bitmap.Draw: b.turned[q] == 0 && b.img != nil with ||`
+- `bitmap.go:101 Fit: w <= 0 || h <= 0 || r.Width() <= 0 || r.Height() <= 0 with &&`
+- `button.go:120 paintButton: without flags |= win32.DT_HIDEPREFIX`
 - `button.go:92 paintButton: pushed || hot with &&`
-- `cover.go:74 Cover.Update: r.Width() > 0 with >=`
-- `editorfind.go:32 TextEditor.newFind: without p.Tip(h, name+" ("+keys+")")`
-- `editorfind.go:70 TextEditor.Search: without e.showCount()`
-- `editorview.go:55 newEditorView: return nil for the error err (no test gets there)`
-- `link.go:206 Panel.Radio: without style |= win32.WS_GROUP`
-- `panel.go:215 Panel.message: without win32.SetBkModeTransparent(wparam)`
-- `panel.go:312 Panel.SetScroll: without win32.SetVScroll(p.hwnd, height, view, p.offset)`
-- `sidebar.go:111 Sidebar.announce: len(s.items) > 0 with >=`
-- `sidebar.go:331 Sidebar.message: i >= 0 with >`
-- `syntax.go:129 jsonWord: c <= '9' with <`
-- `syntax.go:97 scanner.literal: n > 0 && n <= longest with ||`
-- `texteditor.go:156 TextEditor.SetText: without e.setting = true`
-- `tilenav.go:101 dropIndex: y < r.top with <=`
-- `tiles.go:213 TileView.message: without v.arrange()`
+- `cover.go:106 Cover.Update: r.Height() > 0 with >=`
+- `cover.go:127 Cover.resize: r.Height() <= 0 with <`
+- `cover.go:150 Cover.Lift: without win32.WaitForScreen()`
+- `cover.go:45 NewCover: without win32.WaitForScreen()`
+- `cover.go:73 Cover.drop: without c.mem = 0`
+- `editorchange.go:142 wayBack: i > 0 with >=`
+- `editorfind.go:116 TextEditor.placeFind: without width = max(width, 0)`
+- `editorfind.go:63 TextEditor.Search: without e.view.read()`
+- `editorview.go:106 editorView.changed: without win32.Invalidate(v.hwnd)`
+- `editorview.go:170 editorView.spans: v.tokens[t].to > to with >=`
+- `editorview.go:250 editorView.paintMarks: not (m != markNone)`
+- `link.go:205 Panel.Radio: not (first)`
+- `pages.go:156 PageView.scrollTo: r.Height() <= 0 with <`
+- `pages.go:366 PageView.wheel: notches > 0 with >=`
+- `panel.go:198 Panel.backBrush: without p.brush = win32.CreateSolidBrush(uint32(p.style.Back))`
+- `panel.go:262 Panel.notify: hdr.Code == win32.TTN_GETDISPINFOW && p.tip != 0 with ||`
+- `sidebar.go:161 Sidebar.end: i >= 0 && i < len(s.items) with ||`
+- `sidebar.go:99 Sidebar.SetHidden: index >= len(s.items) with >`
+- `syntax.go:152 scanner.yaml: x.i < len(x.text) with <=`
+- `syntax.go:171 scanner.marker: x.at(x.i) == c && x.at(x.i+1) == c && x.at(x.i+2) == c with ||`
+- `syntax.go:58 scanner.add: x.i > from with >=`
+- `texteditor.go:112 NewTextEditor: h.HwndFrom == e.field && h.Code == win32.EN_SELCHANGE with ||`
+- `texteditor.go:268 TextEditor.Key: vk == win32.VK_TAB && at == e.field with ||`
+- `tilenav.go:26 tileState.pick: i >= s.n with >`
+- `tiles.go:193 TileView.apply: not (v.OnSelect != nil)`
 - `tiles.go:348 TileView.aim: without win32.Invalidate(v.hwnd)`
-- `tiles.go:98 TileView.Visible: h <= 0 with <`
-- `tiles_paint.go:20 TileView.paint: v.drag && v.target >= 0 with ||`
-- `tiles_paint.go:24 TileView.paint: not (win32.ScreenToClient(v.hwnd, win32.CursorPos()).Y < t.Top)`
-- `tiles_paint.go:76 TileView.paintTile: w <= 0 with <`
+- `tiles.go:86 TileView.Set: without v.reveal(sel[0])`
+- `tiles_paint.go:24 TileView.paint: not (v.target > 0)`
 - `trail.go:185 ProgressBar.Set: without win32.SendMessage(p.hwnd, win32.PBM_SETRANGE32, 0, progressRange)`
 
 </details>
