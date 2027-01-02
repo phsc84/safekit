@@ -6,6 +6,9 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
 
 ## [Unreleased]
 
+### Fixed
+- A label (`Label`, `Paragraph`, `PathLabel` and the others of a `Panel`) was empty for a moment each time its text was set, also to the same text, and a button showed the look of Windows. In a program that shows its progress several times per second, that was seen as flicker. Nothing has to change in a program.
+
 ## [1.3.0] - 2027-01-01
 
 ### Added

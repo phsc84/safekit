@@ -107,6 +107,8 @@ func paintWith(h win32.HWND, paint func(hdc uintptr, r win32.Rect)) {
 		case win32.WM_PRINTCLIENT:
 			paint(wparam, win32.ClientRect(h))
 			return 0
+		case win32.WM_SETTEXT:
+			return setTextOnly(h, wparam, lparam)
 		}
 		r := def()
 		if win32.ButtonStateChange(msg) && win32.IsWindow(h) {
