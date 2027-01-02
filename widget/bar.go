@@ -49,18 +49,18 @@ func (b *Bar) paint(hdc uintptr, r win32.Rect) {
 	inner.Right--
 	inner.Bottom--
 	roundRect(hdc, inner, diameter, b.track, b.track)
-	win32.ClipRoundRect(hdc, inner, diameter)
-	defer win32.ClipNone(hdc)
-	x := float64(r.Left)
-	for _, s := range b.segments {
-		w := s.Fraction * float64(r.Width())
-		if w < 1 {
-			continue
+	win32.InRoundRect(hdc, inner, diameter, func() {
+		x := float64(r.Left)
+		for _, s := range b.segments {
+			w := s.Fraction * float64(r.Width())
+			if w < 1 {
+				continue
+			}
+			seg := win32.Rect{Left: int32(x), Top: r.Top, Right: int32(x + w), Bottom: r.Bottom}
+			fill(hdc, seg, s.Color)
+			x += w
 		}
-		seg := win32.Rect{Left: int32(x), Top: r.Top, Right: int32(x + w), Bottom: r.Bottom}
-		fill(hdc, seg, s.Color)
-		x += w
-	}
+	})
 }
 
 func (b *Bar) message(win32.HWND, uint32, uintptr, uintptr) (uintptr, bool) { return 0, false }

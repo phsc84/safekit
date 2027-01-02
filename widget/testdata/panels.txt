@@ -46,7 +46,6 @@ clip 0,0–199,11
 fill 0,0 50×12 BarBackups
 fill 50,0 1×12 Warning
 fill 51,0 100×12 BarOther
-clip nothing
 # splitter
 fill 0,0 201×12 Surface
 fill 70,5 60×2 Lines

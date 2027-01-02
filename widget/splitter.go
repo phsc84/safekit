@@ -9,7 +9,8 @@ const SplitterHeight = 8
 
 // Splitter is a horizontal bar between two panes that the user drags up
 // and down. While it moves, a Cover hides the steps in which the panes get
-// their new places: the user sees each place complete.
+// their new places: the user sees each place complete. The panes are children of the bar's parent and draw
+// themselves for WM_PRINT, as the controls of Windows and of widget do.
 type Splitter struct {
 	hwnd     win32.HWND
 	theme    *Theme
@@ -17,10 +18,13 @@ type Splitter struct {
 	dragging bool
 	grab     int32
 	cover    *Cover // while the bar moves
-	resizes  bool   // the window gets another size when the bar moves
 	// OnMove receives the new top of the splitter in the parent's client
 	// coordinates while it is dragged.
 	OnMove func(top int32)
+	// Fit gives the window the size that fits its panes, nil for one that keeps its size. It is called after OnMove,
+	// which places the panes as they will be and gives the bar's parent the size it will have, also beyond the edge
+	// of a window that is still to grow. So the edge and the panes move in the same picture of the monitor.
+	Fit func()
 }
 
 // The cover goes when the bar has not moved for splitterRest ms: what else changes in the window is seen again,
@@ -86,38 +90,33 @@ func (s *Splitter) message(hwnd win32.HWND, msg uint32, wparam, lparam uintptr) 
 	return 0, false
 }
 
-// move tells the program the new top and shows what it made of it. A window that gets smaller with it has no cover:
-// two windows do not change in the same picture of the monitor, so the cover would stand over the edge.
+// move tells the program the new top and shows what it made of it.
 func (s *Splitter) move(top int32) {
-	win, parent := win32.TopWindow(s.hwnd), win32.Parent(s.hwnd)
-	size, at := win32.ClientRect(win), win32.WindowRect(s.hwnd)
-	up := top < win32.ScreenToClient(parent, win32.Point{X: at.Left, Y: at.Top}).Y
-	if up && s.resizes {
-		s.rest()
-	} else if s.cover == nil {
-		s.cover = NewCover(win)
+	if s.cover == nil {
+		s.cover = NewCover(win32.TopWindow(s.hwnd))
 	}
 	s.OnMove(top)
 	if !win32.IsWindow(s.hwnd) { // OnMove has taken the page away
 		return
 	}
-	// The panes get their places one after the other, and Windows moves a control with what covers it at that moment.
-	win32.InvalidateAll(parent)
-	if win32.ClientRect(win) != size {
-		s.resizes = true
-		if up {
-			s.rest()
-		}
-	}
 	if s.cover != nil {
-		s.cover.Update()
+		s.cover.step(win32.Parent(s.hwnd), s.Fit)
 		win32.SetTimer(s.hwnd, splitterTimer, splitterRest)
+		return
+	}
+	// The panes get their places one after the other, and Windows moves a control with what covers it at that moment.
+	win32.InvalidateAll(win32.Parent(s.hwnd))
+	if s.Fit != nil {
+		s.Fit()
 	}
 }
 
-// rest takes the cover away.
+// rest takes the cover away. Below it, nothing was painted while the bar moved.
 func (s *Splitter) rest() {
 	win32.KillTimer(s.hwnd, splitterTimer)
-	s.cover.Lift()
-	s.cover = nil
+	if s.cover != nil {
+		win32.InvalidateAll(s.cover.over)
+		s.cover.Lift()
+		s.cover = nil
+	}
 }

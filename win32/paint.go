@@ -211,6 +211,12 @@ const (
 var (
 	procCreateRoundRectRgn = gdi32.NewProc("CreateRoundRectRgn")
 	procSelectClipRgn      = gdi32.NewProc("SelectClipRgn")
+	procSaveDC             = gdi32.NewProc("SaveDC")
+	procRestoreDC          = gdi32.NewProc("RestoreDC")
+	procIntersectClipRect  = gdi32.NewProc("IntersectClipRect")
+	procSetViewportOrgEx   = gdi32.NewProc("SetViewportOrgEx")
+	procLPtoDP             = gdi32.NewProc("LPtoDP")
+	procExtSelectClipRgn   = gdi32.NewProc("ExtSelectClipRgn")
 )
 
 // ClipRoundRect limits drawing on hdc to r with rounded corners; ClipNone
@@ -223,6 +229,21 @@ func ClipRoundRect(hdc uintptr, r Rect, diameter int32) {
 
 // ClipNone removes the clip region of hdc.
 func ClipNone(hdc uintptr) { procSelectClipRgn.Call(hdc, 0) }
+
+// InRoundRect calls draw, whose drawing on hdc is limited to r with rounded corners, besides the limits hdc has.
+func InRoundRect(hdc uintptr, r Rect, diameter int32, draw func()) {
+	state, _, _ := procSaveDC.Call(hdc)
+	defer procRestoreDC.Call(hdc, state)
+	// A region has the coordinates of the device, r those of hdc: they differ when a control prints itself.
+	corners := [2]Point{{X: r.Left, Y: r.Top}, {X: r.Right, Y: r.Bottom}}
+	procLPtoDP.Call(hdc, uintptr(unsafe.Pointer(&corners)), uintptr(len(corners)))
+	at, to := corners[0], corners[1]
+	rgn, _, _ := procCreateRoundRectRgn.Call(uintptr(at.X), uintptr(at.Y), uintptr(to.X+1), uintptr(to.Y+1), uintptr(diameter), uintptr(diameter))
+	const and = 1
+	procExtSelectClipRgn.Call(hdc, rgn, and)
+	DeleteObject(windows.Handle(rgn))
+	draw()
+}
 
 var procIsWindow = user32.NewProc("IsWindow")
 
@@ -272,6 +293,23 @@ func InvalidateAll(hwnd HWND) {
 func UpdateAll(hwnd HWND) {
 	const flags = 0x0080 | 0x0100 // ALLCHILDREN|UPDATENOW
 	procRedrawWindow.Call(uintptr(hwnd), 0, 0, flags)
+}
+
+// ValidateAll takes back what is marked for repainting in hwnd and all its descendants.
+func ValidateAll(hwnd HWND) {
+	const flags = 0x0008 | 0x0020 | 0x0080 | 0x0800 // VALIDATE|NOERASE|ALLCHILDREN|NOFRAME
+	procRedrawWindow.Call(uintptr(hwnd), 0, 0, flags)
+}
+
+// Print lets hwnd and all its descendants that are shown draw themselves into hdc, with the upper left corner of hwnd
+// at at, and only inside clip.
+func Print(hwnd HWND, hdc uintptr, at Point, clip Rect) {
+	const wmPrint, flags = 0x0317, 0x02 | 0x04 | 0x08 | 0x10 // NONCLIENT|CLIENT|ERASEBKGND|CHILDREN
+	state, _, _ := procSaveDC.Call(hdc)
+	procIntersectClipRect.Call(hdc, uintptr(clip.Left), uintptr(clip.Top), uintptr(clip.Right), uintptr(clip.Bottom))
+	procSetViewportOrgEx.Call(hdc, uintptr(at.X), uintptr(at.Y), 0)
+	SendMessage(hwnd, wmPrint, hdc, flags)
+	procRestoreDC.Call(hdc, state)
 }
 
 // RedrawNow repaints hwnd at once, without erasing its background.

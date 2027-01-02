@@ -21,7 +21,7 @@ Not here: code that writes, moves or deletes files of the user. Each program has
 ## Use in a project
 
 ```powershell
-go get -tool github.com/phsc84/safekit/cmd/ci@v1.3.1 github.com/phsc84/safekit/cmd/quality@v1.3.1 github.com/phsc84/safekit/cmd/winres@v1.3.1 github.com/phsc84/safekit/cmd/licences@v1.3.1
+go get -tool github.com/phsc84/safekit/cmd/ci@v1.4.0 github.com/phsc84/safekit/cmd/quality@v1.4.0 github.com/phsc84/safekit/cmd/winres@v1.4.0 github.com/phsc84/safekit/cmd/licences@v1.4.0
 go tool ci fast
 go tool quality guard
 ```
